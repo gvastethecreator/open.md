@@ -1,4 +1,5 @@
 import { getDisplayName, getImageSourcePolicy } from './document-path.js';
+import { createReadVirtualizer, shouldVirtualizeRead, stripReadBlockMarks } from './read-virtualizer.js';
 import { normalizeDocumentPayload } from './document-payload.js';
 import { getMarkdownSourceTokenRanges } from './markdown-source.js';
 import {
@@ -264,6 +265,8 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
   let imageViewerPath = null;
   let disposeReadSurface = null;
   let enrichmentObserver = null;
+  let readVirtual = null;
+  let removeReadAnchors = null;
   let sourceRendered = false;
   let preferencesSnapshot = null;
   let imageHydrator = null;
@@ -296,6 +299,11 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
     enrichmentObserver = null;
     disposeReadSurface?.();
     disposeReadSurface = null;
+    removeReadAnchors?.();
+    removeReadAnchors = null;
+    readVirtual?.dispose();
+    readVirtual = null;
+    delete content.readVirtual;
   };
 
   const ensureSourceView = () => {
@@ -484,6 +492,113 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
     return { status: 'ready', path, document: openedDocument };
   };
 
+  const observeEnrichment = (targets, candidate) => {
+    if (targets.length === 0) return;
+    enrichmentObserver ||= new window.IntersectionObserver((entries) => {
+      if (!isCurrent(candidate)) return;
+      const visibleImages = [];
+      let renderDiagrams = false;
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting || !target.isConnected) continue;
+        enrichmentObserver.unobserve(target);
+        if (target.tagName === 'IMG') visibleImages.push(target);
+        else {
+          delete target.dataset.mermaidPending;
+          renderDiagrams = true;
+        }
+      }
+      imageHydrator?.(visibleImages);
+      if (renderDiagrams) {
+        void (async () => {
+          try {
+            await adapters.diagrams?.render?.(content, {
+              isCurrent: () => isCurrent(candidate),
+            });
+          } catch (error) {
+            if (!isCurrent(candidate)) return;
+            hooks.onDiagnostic?.('Diagram render error', error);
+            hooks.onWarning?.('One or more diagrams could not be rendered');
+          }
+        })();
+      }
+    }, { rootMargin: `${window.innerHeight}px 0px` });
+    targets.forEach((target) => enrichmentObserver.observe(target));
+  };
+
+  // Long Markdown: only blocks near the viewport are in the DOM; each mounted block gets the
+  // same table, code, image and diagram treatment the whole document gets otherwise.
+  const mountReadWindow = (html, path, candidate) => {
+    const scope = { isCurrent: () => isCurrent(candidate) };
+    const clipboard = adapters.clipboard || window.navigator?.clipboard;
+    imageHydrator = createImageHydrator(path, candidate);
+    const virtual = createReadVirtualizer({
+      window,
+      content,
+      scroller: readerPage,
+      onMount: (fragment) => {
+        const images = [...fragment.querySelectorAll('img')];
+        images.forEach((image) => {
+          image.dataset.documentSource = image.getAttribute('src') || '';
+          image.removeAttribute('src');
+        });
+        images.slice(MAX_LOCAL_IMAGES).forEach((image) => {
+          renderImageError(document, image, 'Image limit exceeded');
+        });
+        fragment.querySelectorAll('.mermaid').forEach((diagram) => { diagram.dataset.mermaidPending = 'true'; });
+        return enhanceReadSurface({
+          window,
+          document,
+          content: fragment,
+          clipboard,
+          onToast: hooks.onToast,
+          onDiagnostic: hooks.onDiagnostic,
+          isCurrent: scope.isCurrent,
+        });
+      },
+      onMounted: (nodes) => {
+        const targetSelector = 'img[data-document-source], .mermaid';
+        const targets = nodes.filter((node) => node.nodeType === 1).flatMap((element) => [
+          ...(element.matches(targetSelector) ? [element] : []),
+          ...element.querySelectorAll(targetSelector),
+        ]);
+        observeEnrichment(targets, candidate);
+        void Promise.resolve(adapters.syntax?.highlight?.(content, scope)).catch((error) => {
+          if (!isCurrent(candidate)) return;
+          hooks.onDiagnostic?.('Syntax highlighting error', error);
+          hooks.onWarning?.('Code remains readable without syntax colors');
+        });
+      },
+    });
+    const onAnchorClick = (event) => {
+      const link = event.target instanceof window.Element ? event.target.closest('a[href^="#"]') : null;
+      if (!link) return;
+      let id = '';
+      try {
+        id = decodeURIComponent(link.getAttribute('href').slice(1));
+      } catch {
+        return;
+      }
+      if (!id || [...content.querySelectorAll('[id]')].some((element) => element.id === id)) return;
+      const index = virtual.findBlockById(id);
+      if (index >= 0) virtual.reveal(index);
+    };
+    content.addEventListener('click', onAnchorClick, true);
+    removeReadAnchors = () => content.removeEventListener('click', onAnchorClick, true);
+    readVirtual = virtual;
+    content.readVirtual = virtual;
+    virtual.load(html);
+  };
+
+  const revealFragment = (fragment) => {
+    if (!readVirtual || !fragment) return;
+    try {
+      const index = readVirtual.findBlockById(decodeURIComponent(fragment.slice(1)));
+      if (index >= 0) readVirtual.reveal(index);
+    } catch {
+      /* malformed fragment: nothing to reveal */
+    }
+  };
+
   const open = async ({ path, fragment = '', quiet = false }) => {
     if (disposed) throw new Error('Reader shell is disposed');
     if (typeof path !== 'string' || path.trim() === '') {
@@ -530,8 +645,9 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
       }
 
       disposeDiagrams();
-      content.innerHTML = readHtml;
-      if (openedDocument.plainFallback) hooks.onWarning?.('Large Markdown file shown as plain text');
+      const windowed = isMarkdown && Boolean(readerPage) && shouldVirtualizeRead(readHtml);
+      if (windowed) mountReadWindow(readHtml, path, candidate);
+      else content.innerHTML = isMarkdown ? stripReadBlockMarks(readHtml) : readHtml;
       if (sourceContent) sourceContent.textContent = '';
       if (!quiet) hooks.onDocumentCommitted?.({ path, document: openedDocument });
 
@@ -539,10 +655,12 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
         return await openImageDocument({ path, candidate, openedDocument, quiet });
       }
 
-      content.querySelectorAll('img').forEach((image) => {
-        image.dataset.documentSource = image.getAttribute('src') || '';
-        image.removeAttribute('src');
-      });
+      if (!windowed) {
+        content.querySelectorAll('img').forEach((image) => {
+          image.dataset.documentSource = image.getAttribute('src') || '';
+          image.removeAttribute('src');
+        });
+      }
       if (!isCurrent(candidate)) return { status: 'superseded', path };
 
       content.removeAttribute('aria-busy');
@@ -550,6 +668,7 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
       if (quiet) state = Object.freeze(readyState);
       else {
         notify(readyState);
+        if (windowed) revealFragment(fragment);
         focusContent({
           content,
           readerPage,
@@ -561,57 +680,25 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
       }
       if (hooks.isSourceActive?.()) ensureSourceView();
 
-      disposeReadSurface = enhanceReadSurface({
-        window,
-        document,
-        content,
-        clipboard: adapters.clipboard || window.navigator?.clipboard,
-        onToast: hooks.onToast,
-        onDiagnostic: hooks.onDiagnostic,
-        isCurrent: () => isCurrent(candidate),
-      });
+      if (!windowed) {
+        disposeReadSurface = enhanceReadSurface({
+          window,
+          document,
+          content,
+          clipboard: adapters.clipboard || window.navigator?.clipboard,
+          onToast: hooks.onToast,
+          onDiagnostic: hooks.onDiagnostic,
+          isCurrent: () => isCurrent(candidate),
+        });
 
-      const images = [...content.querySelectorAll('img')];
-      images.slice(MAX_LOCAL_IMAGES).forEach((image) => {
-        renderImageError(document, image, 'Image limit exceeded');
-      });
-      const diagrams = [...content.querySelectorAll('.mermaid')];
-      diagrams.forEach((diagram) => { diagram.dataset.mermaidPending = 'true'; });
-      const hydrateImages = createImageHydrator(path, candidate);
-      imageHydrator = hydrateImages;
-      const targets = [...images.slice(0, MAX_LOCAL_IMAGES), ...diagrams];
-      if (targets.length > 0) {
-        enrichmentObserver = new window.IntersectionObserver((entries) => {
-          if (!isCurrent(candidate)) return;
-          const visibleImages = [];
-          let renderDiagrams = false;
-          for (const { target, isIntersecting } of entries) {
-            if (!isIntersecting || !target.isConnected) continue;
-            enrichmentObserver.unobserve(target);
-            if (target.tagName === 'IMG') visibleImages.push(target);
-            else {
-              delete target.dataset.mermaidPending;
-              renderDiagrams = true;
-            }
-          }
-          hydrateImages(visibleImages);
-          if (renderDiagrams) {
-            void (async () => {
-              try {
-                await adapters.diagrams?.render?.(content, {
-                  isCurrent: () => isCurrent(candidate),
-                });
-              } catch (error) {
-                if (!isCurrent(candidate)) return;
-                hooks.onDiagnostic?.('Diagram render error', error);
-                hooks.onWarning?.('One or more diagrams could not be rendered');
-              }
-            })();
-          }
-        }, { rootMargin: `${window.innerHeight}px 0px` });
-        for (const target of targets) {
-          enrichmentObserver.observe(target);
-        }
+        const images = [...content.querySelectorAll('img')];
+        images.slice(MAX_LOCAL_IMAGES).forEach((image) => {
+          renderImageError(document, image, 'Image limit exceeded');
+        });
+        const diagrams = [...content.querySelectorAll('.mermaid')];
+        diagrams.forEach((diagram) => { diagram.dataset.mermaidPending = 'true'; });
+        imageHydrator = createImageHydrator(path, candidate);
+        observeEnrichment([...images.slice(0, MAX_LOCAL_IMAGES), ...diagrams], candidate);
       }
 
       void (async () => {

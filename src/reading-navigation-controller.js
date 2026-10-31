@@ -137,6 +137,14 @@ export function createReadingNavigationController({
         });
     }
 
+    const virtual = mode() === 'edit' ? null : elements.readView?.readVirtual;
+    if (virtual) {
+      anchors = [
+        ...anchors,
+        ...virtual.lineAnchors(elements.documentStage).map(({ line, top }) => ({ line, top, lineHeight: 24 })),
+      ];
+    }
+
     const next = anchors
       .filter((anchor) => {
         if (!Number.isFinite(anchor.line) || anchor.line < 1 || seenLines.has(anchor.line)) return false;
@@ -454,6 +462,19 @@ export function createReadingNavigationController({
     return copy;
   };
 
+  // Windowed Read has no DOM for most blocks, so its minimap draws one bar per block.
+  const buildVirtualMinimap = (virtual) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'minimap-virtual';
+    for (const { height, kind } of virtual.blockHeights()) {
+      const bar = document.createElement('div');
+      bar.className = `minimap-virtual-block minimap-virtual-block--${kind}`;
+      bar.style.height = `${height}px`;
+      wrapper.append(bar);
+    }
+    return wrapper;
+  };
+
   const sanitizeMinimapClone = (clone) => {
     clone.setAttribute('aria-hidden', 'true');
     clone.setAttribute('inert', '');
@@ -571,7 +592,9 @@ export function createReadingNavigationController({
     const retained = Boolean(clone);
     if (!clone) {
       clearEditMinimap();
-      clone = buildMinimapSnapshot(view);
+      clone = mode() === 'read' && view.readVirtual
+        ? buildVirtualMinimap(view.readVirtual)
+        : buildMinimapSnapshot(view);
     }
     if (!clone) return;
     if (!retained) sanitizeMinimapClone(clone);
@@ -603,6 +626,14 @@ export function createReadingNavigationController({
           attributeFilter: ['class', 'style', 'data-source-text', 'src'],
         });
       }
+    } else if (mode() === 'read' && !retained && view.readVirtual) {
+      let drawnHeight = documentHeight;
+      const unsubscribe = view.readVirtual.onLayoutChange(() => {
+        if (Math.abs(view.scrollHeight - drawnHeight) < 2) return;
+        drawnHeight = view.scrollHeight;
+        markDirty();
+      });
+      readMinimapObserver = { disconnect: unsubscribe, takeRecords: () => [] };
     } else if (mode() !== 'edit' && !retained && typeof window.MutationObserver === 'function') {
       readMinimapObserver = new window.MutationObserver(() => markDirty());
       readMinimapObserver.observe(view, {

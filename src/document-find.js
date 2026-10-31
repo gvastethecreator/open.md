@@ -14,27 +14,61 @@ export function createDocumentFind({ window, panel, scroller, getSurface, observ
   let index = -1;
   let previousFocus = null;
   let timer = null;
+  let virtual = null;
+  let virtualCache = null;
 
   const clearHighlights = () => {
     window.CSS.highlights.delete('document-find-current');
   };
 
-  const collect = () => {
-    const surface = getSurface();
-    if (!surface) return { nodes: [], matches: [] };
+  const walkText = (roots) => {
     const nodes = [];
     let text = '';
     let lastBlock = null;
-    const walker = document.createTreeWalker(surface, window.NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const add = (node) => {
       const parent = node.parentElement;
-      if (parent.closest('button, select, script, style, [hidden], .hidden, [aria-hidden="true"]')) continue;
-      const block = parent.closest('p, div, li, pre, h1, h2, h3, h4, h5, h6, td, th');
+      if (parent?.closest('button, select, script, style, [hidden], .hidden, [aria-hidden="true"]')) return;
+      const block = parent?.closest('p, div, li, pre, h1, h2, h3, h4, h5, h6, td, th') ?? null;
       if (lastBlock && block !== lastBlock) text += '\n';
       lastBlock = block;
       nodes.push({ node, start: text.length, end: text.length + node.data.length });
       text += node.data;
+    };
+    for (const root of roots) {
+      if (root.nodeType === 3) {
+        add(root);
+        continue;
+      }
+      if (root.nodeType !== 1) continue;
+      const walker = document.createTreeWalker(root, window.NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) add(node);
     }
+    return { nodes, text };
+  };
+
+  // Windowed Read keeps most blocks as strings: match over their text, then locate the
+  // n-th match inside the mounted block when it is shown.
+  const windowedMatches = (source) => {
+    const key = `${source.generation}:${input.value}`;
+    if (virtualCache?.key !== key) {
+      const found = [];
+      if (input.value) {
+        for (let block = 0; block < source.blockCount; block += 1) {
+          findTextMatches(source.blockText(block), input.value)
+            .forEach((_, nth) => found.push({ block, nth }));
+        }
+      }
+      virtualCache = { key, found };
+    }
+    return virtualCache.found;
+  };
+
+  const collect = () => {
+    const surface = getSurface();
+    virtual = surface?.readVirtual || null;
+    if (!surface) return { nodes: [], matches: [] };
+    if (virtual) return { nodes: [], matches: windowedMatches(virtual) };
+    const { nodes, text } = walkText([surface]);
     return { nodes, matches: findTextMatches(text, input.value) };
   };
 
@@ -42,14 +76,26 @@ export function createDocumentFind({ window, panel, scroller, getSurface, observ
     clearHighlights();
     activeRange = null;
     if (index >= 0) {
-      const match = matches[index];
-      const first = textNodes.find((entry) => entry.end > match.start);
-      const last = textNodes.find((entry) => entry.end >= match.end);
-      activeRange = document.createRange();
-      activeRange.setStart(first.node, match.start - first.start);
-      activeRange.setEnd(last.node, match.end - last.start);
-      window.CSS.highlights.set('document-find-current', new window.Highlight(activeRange));
-      if (scroll) {
+      let match = matches[index];
+      let entries = textNodes;
+      if (virtual) {
+        if (!virtual.isMounted(match.block) && scroll) virtual.reveal(match.block, { align: 'center' });
+        const local = virtual.isMounted(match.block)
+          ? walkText(virtual.blockElements(match.block))
+          : null;
+        const found = local ? findTextMatches(local.text, input.value) : [];
+        entries = local?.nodes || [];
+        match = found[Math.min(match.nth, found.length - 1)];
+      }
+      const first = match && entries.find((entry) => entry.end > match.start);
+      const last = match && entries.find((entry) => entry.end >= match.end);
+      if (first && last) {
+        activeRange = document.createRange();
+        activeRange.setStart(first.node, match.start - first.start);
+        activeRange.setEnd(last.node, match.end - last.start);
+        window.CSS.highlights.set('document-find-current', new window.Highlight(activeRange));
+      }
+      if (scroll && activeRange) {
         const matchRect = activeRange.getBoundingClientRect();
         const viewport = scroller.getBoundingClientRect();
         scroller.scrollTop += matchRect.top - viewport.top - (scroller.clientHeight - matchRect.height) / 2;

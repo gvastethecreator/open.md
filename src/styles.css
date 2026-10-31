@@ -4394,10 +4394,42 @@ body.is-app-reduce-motion .editor-active-line-band * {
   transition: none !important;
 }
 
-/* Long documents: skip layout and paint for blocks far from the viewport. */
-.markdown-body > :not(.source-line-anchor) {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 120px;
+/* Windowed Read: blocks outside the window are replaced by two measured spacers. */
+.markdown-body {
+  overflow-anchor: none;
+}
+
+.read-spacer {
+  display: block;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+}
+
+.read-block-start {
+  display: block;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.minimap-virtual-block::before {
+  content: "";
+  display: block;
+  height: calc(100% - 14px);
+  margin: 7px 0;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.16;
+}
+
+.minimap-virtual-block--heading::before {
+  opacity: 0.4;
+}
+
+.minimap-virtual-block--code::before {
+  opacity: 0.26;
 }
 
 /* Large documents: off-screen lines skip layout and paint; the line being edited stays live. */
