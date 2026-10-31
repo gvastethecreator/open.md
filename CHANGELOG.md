@@ -128,6 +128,7 @@ stable release is cut.
 
 ### Changed
 
+- Markdown over 1 MiB opens in Read as plain text instead of a full DOM, which took 7 s at 1 MiB and over a minute at 10 MiB. Long documents and long edit sessions skip layout for off-screen blocks and lines, and release builds use LTO and strip (see `docs/PERF-2026-10-30.md`).
 - Mermaid diagrams render with Pele; colors follow the theme without re-rendering.
 - Syntax colors use Shiki with real TOML and dotenv grammars; large files highlight in chunks.
 - Editor updates avoid whole-document typography and navigation work per key.

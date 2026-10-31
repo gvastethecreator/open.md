@@ -9,6 +9,8 @@ use std::sync::Mutex;
 const MAX_RENDERABLE_FILE_SIZE_BYTES: u64 = 20 * 1024 * 1024;
 const MAX_LOCAL_IMAGE_SIZE_BYTES: u64 = 12 * 1024 * 1024;
 const READING_WORDS_PER_MINUTE: usize = 220;
+// Above this size Markdown skips HTML rendering: a block-per-node DOM takes seconds to lay out.
+const MAX_RENDERED_MARKDOWN_BYTES: usize = 1024 * 1024;
 
 static SAVE_COUNTER: AtomicU64 = AtomicU64::new(1);
 static DOCUMENT_SAVE_LOCK: Mutex<()> = Mutex::new(());
@@ -28,6 +30,8 @@ pub(crate) struct DocumentPayload {
     format: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     source_encoding: Option<&'static str>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    plain_fallback: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -405,6 +409,7 @@ fn open_image_document_with_format(
         kind: Some("image"),
         format: Some(format),
         source_encoding: None,
+        plain_fallback: false,
     })
 }
 
@@ -736,7 +741,8 @@ fn build_document_payload(
         (word_count + READING_WORDS_PER_MINUTE - 1) / READING_WORDS_PER_MINUTE
     };
 
-    let html = if is_markdown {
+    let plain_fallback = is_markdown && content.len() > MAX_RENDERED_MARKDOWN_BYTES;
+    let html = if is_markdown && !plain_fallback {
         render_markdown(content)
     } else {
         format!(
@@ -759,6 +765,7 @@ fn build_document_payload(
         } else {
             Some(source_encoding)
         },
+        plain_fallback,
     }
 }
 
@@ -896,6 +903,7 @@ mod tests {
         is_plain_text_document, is_supported_document, looks_like_nfo_xml, open_document,
         read_document_image, render_markdown, safe_relative_image_path, save_bytes, save_document,
         SaveDocumentResult, MAX_LOCAL_IMAGE_SIZE_BYTES, MAX_RENDERABLE_FILE_SIZE_BYTES,
+        MAX_RENDERED_MARKDOWN_BYTES,
     };
     use std::fs::{self, File};
     use std::path::{Path, PathBuf};
@@ -972,6 +980,18 @@ mod tests {
         assert_eq!(markdown.line_count, 3);
         assert_eq!(markdown.word_count, 4);
         assert_eq!(markdown.reading_time_minutes, 1);
+        assert!(!markdown.plain_fallback);
+
+        let large_path = fixture.path().join("large.md");
+        fs::write(
+            &large_path,
+            "# Big\n".repeat(MAX_RENDERED_MARKDOWN_BYTES / 6 + 1),
+        )
+        .expect("large markdown should be written");
+        let large = open_document(&large_path).expect("large markdown should open");
+        assert!(large.plain_fallback);
+        assert!(large.html.contains("data-plain-text=\"true\""));
+        assert!(!large.html.contains("<h1>"));
 
         let text = open_document(&text_path).expect("text should open");
         assert!(text.html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));

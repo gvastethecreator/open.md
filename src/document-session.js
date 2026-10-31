@@ -531,6 +531,7 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
 
       disposeDiagrams();
       content.innerHTML = readHtml;
+      if (openedDocument.plainFallback) hooks.onWarning?.('Large Markdown file shown as plain text');
       if (sourceContent) sourceContent.textContent = '';
       if (!quiet) hooks.onDocumentCommitted?.({ path, document: openedDocument });
 

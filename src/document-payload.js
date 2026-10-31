@@ -64,6 +64,7 @@ export function normalizeDocumentPayload(payload) {
       Number.isFinite(payload?.readingTimeMinutes) ? Math.floor(payload.readingTimeMinutes) : 0
     ),
   };
+  if (payload.plainFallback === true) normalized.plainFallback = true;
   if (resolvedKind) normalized.kind = resolvedKind;
   if (resolvedFormat) normalized.format = resolvedFormat;
   const encodingRaw = typeof payload.sourceEncoding === 'string' ? payload.sourceEncoding : undefined;

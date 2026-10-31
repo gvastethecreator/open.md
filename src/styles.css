@@ -4393,3 +4393,15 @@ body.is-app-reduce-motion .editor-active-line-band,
 body.is-app-reduce-motion .editor-active-line-band * {
   transition: none !important;
 }
+
+/* Long documents: skip layout and paint for blocks far from the viewport. */
+.markdown-body > :not(.source-line-anchor) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
+/* Large documents: off-screen lines skip layout and paint; the line being edited stays live. */
+.classic-line:not(.is-active-line):not(.is-selection-source) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1.55em;
+}
