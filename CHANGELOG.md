@@ -7,6 +7,10 @@ stable release is cut.
 
 ## [Unreleased]
 
+### Changed
+
+- Windows **Set default file types…** registers every supported type for the current user and opens the Windows per-type chooser. `.md` is the status that counts as the default. Other types stay optional until you confirm them. The app does not write the Windows default itself.
+
 ### Added
 
 - Find in Read and Edit with Ctrl/Cmd+F, match navigation and screen-reader counts.
@@ -23,8 +27,8 @@ stable release is cut.
 
 
 - Advanced options → **System**: **Allow multiple instances** (default on;
-  native `settings.json`, applies on next launch) and **Set as default for
-  Markdown…** (OS default-app UI / user-scoped MIME defaults; see
+  native `settings.json`, applies on next launch) and **Set default file
+  types…** (OS default-app UI / user-scoped MIME defaults; see
   `docs/FILE_ASSOCIATIONS.md`). System controls hydrate from native state
   before accepting clicks; association status feeds the action tooltip;
   settings writes use temp+replace.
@@ -136,7 +140,7 @@ stable release is cut.
   native file commands run off the UI thread, and unused editor CSS is removed.
 - Auto-save remains on by default; privacy text names automatic edits and
   immediate Read-mode task writes.
-- pnpm selects Node 24.19.0 for contributors. Pages uploads only site files
+- pnpm selects Node 26.14.0 for contributors. Pages uploads only site files
   and assets, and code-map-only changes no longer trigger deployment.
 
 - CI shares setup with dependency audits and no longer repeats the Windows gate in Store validation.
@@ -146,15 +150,15 @@ stable release is cut.
 - The full verification gate omits `cargo check`, which is covered by `cargo test`.
 - JSON previews stop generating rows at the existing value limit. Source stays complete.
 - Editing reuses the serialized document, and companion documents use one syntax pass.
-- Frontend packages: `vite` 8.3.5, `vitest` 5.0.5, `jsdom` 30.1.3,
-  `@chenglou/pretext` 1.0.0, `pele` 1.9.0, `shiki` 4.5.0, and Tauri JS
-  API/CLI 2.12.4, dialog 2.8.3, and opener 2.7.2. The Cargo lockfile includes
-  Tauri 2.12.5 and Tokio 1.54.1. Updated `undici` resolves three security
+- Frontend packages: `vite` 8.4.1, `vitest` 5.1.2, `jsdom` 31.0.1,
+  `@chenglou/pretext` 1.0.0, `pele` 1.13.0, `shiki` 4.6.1, and Tauri JS
+  API/CLI 2.13.0, dialog 2.9.0, and opener 2.7.3. The Cargo lockfile includes
+  Tauri 2.13.0. Updated `undici` resolves three security
   advisories in the development dependencies, including one high-severity issue.
   The application includes Pretext's complete upstream license notices.
   The pnpm overrides are gone: they forced `picomatch` below the range Vite needs,
   and the dependents' own ranges now cover the earlier advisories.
-  CI and docs now match `pnpm@12.0.0`.
+  CI and docs now match `pnpm@12.26.0`.
 - Markdown fences are language-tagged escaped HTML. Shiki is the
   display highlighter; native Syntect HTML is gone. Editor and diagram
   adapter chunks stay off the empty-window boot graph. Theme option nodes
@@ -285,7 +289,7 @@ conduct, and a CI workflow.
 - Tauri identifier set to `com.gvastethecreator.openmd`.
 - `docs/THEMES.md` documenting the Gogh source commit and license for the
   bundled theme catalogue.
-- `.github/workflows/ci.yml` running `bun run verify` (frontend
+- `.github/workflows/ci.yml` running `pnpm run verify` (frontend
   validation, frontend tests, Rust format check, `cargo check`, Rust
   unit tests) on Linux, Windows, and macOS for every push to `main`
   and every pull request.
@@ -296,7 +300,7 @@ conduct, and a CI workflow.
   local unsigned-build wording, and links to developer documentation.
 - `.gitignore` extended with common editor, OS, environment, and
   coverage artefacts.
-- `.vscode/tasks.json` switched from `npm` to `bun` to match the
+- `.vscode/tasks.json` switched from `npm` to `pnpm` to match the
   actual package manager used by the project.
 - In-app user-facing strings translated to clear professional English
   across `index.html`, `src/main.js`, and `src-tauri/src/lib.rs`

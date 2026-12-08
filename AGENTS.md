@@ -1,4 +1,17 @@
 # Repository instructions
 
-pnpm 12.0.0, Node.js 24.19.0, Cargo in `src-tauri`. Full gate: `pnpm run verify`.
+pnpm 12.26.0, Node.js 26.14.0, Cargo in `src-tauri`. Full gate: `pnpm run verify`.
 
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues and the linked GitHub Project hold live state. `.scratch/` holds synchronized local mirrors. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single context: root `CONTEXT.md`. See `docs/agents/domain.md`.

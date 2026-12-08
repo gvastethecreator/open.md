@@ -48,7 +48,7 @@ export function createReaderControls({
   /** False until the first successful native system refresh (avoids pre-hydrate races). */
   let systemAvailable = false;
   let systemHydrated = false;
-  let associationTooltip = 'Uses your system’s default-app settings for Markdown and text';
+  let associationTooltip = 'Opens the system chooser. On Windows, set .md as the default and select any other supported type.';
   let systemRefreshGeneration = 0;
   const unlisteners = [];
 
@@ -227,10 +227,10 @@ export function createReaderControls({
         ? status.detail.trim()
         : null;
       associationTooltip = detail
-        || 'Uses your system’s default-app settings for Markdown and text';
+        || 'Opens the system chooser. On Windows, set .md as the default and select any other supported type.';
     } catch {
       if (!disposed) {
-        associationTooltip = 'Uses your system’s default-app settings for Markdown and text';
+        associationTooltip = 'Opens the system chooser. On Windows, set .md as the default and select any other supported type.';
       }
     }
   }

@@ -1,13 +1,13 @@
 # Dependency updates
 
-JavaScript uses pnpm 12.0.0 and `pnpm-lock.yaml`. The lockfile also records `pnpm@12.0.0` under `packageManagerDependencies`. Rust uses Cargo and `src-tauri/Cargo.lock`. Bun is not part of this repository.
+JavaScript uses pnpm 12.26.0 and `pnpm-lock.yaml`. The lockfile also records `pnpm@12.26.0` under `packageManagerDependencies`. Rust uses Cargo and `src-tauri/Cargo.lock`. Bun is not part of this repository.
 
 Resolved versions live in those lockfiles, not in this page.
 
 ## Update JavaScript
 
 1. Change versions in `package.json` when needed.
-2. Run `pnpm install`, or `pnpm update <package>` for a named bump.
+2. Run `pnpm install`, or `pnpm update <package>` for a named bump. pnpm 12 records a release newer than its age gate in `minimumReleaseAgeExclude` inside `pnpm-workspace.yaml`. Keep that entry. Deleting it makes the next install refuse the same version.
 3. Run `pnpm run verify`.
 4. Record user-visible or security-relevant changes in `CHANGELOG.md` under `Unreleased`.
 

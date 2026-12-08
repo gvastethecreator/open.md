@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "source_commit": "e94a2df20c337d72face606ee17fee959046cab1",
+  "source_commit": "524a2abf1ff92baf74474315d94fdc3f4bcbc895",
   "working_tree_dirty": true,
-  "generated_at": "2026-10-24T19:17:21Z",
-  "generation_id": "68cd20e175009ef906f361ab526febd4b882c89303a1be8f71c350cd1f9348e2",
+  "generated_at": "2026-12-08T00:25:55Z",
+  "generation_id": "dec4a732249f5319f4cefb7100f635f1dddb1a098ef9eaa69a5a2aed38ef8db8",
   "analysis": {
     "version": "syntax-1",
-    "digest": "96e36f012ebfed8f88e81298e738e1c64801c7245f18e598ae77c684b0b22329"
+    "digest": "ae6d608d107619ec3efae990b53b43e523c90e8f5d2c3e86ab86c9e8ec95d260"
   },
   "inventory": {
     "policy": {
@@ -67,8 +67,8 @@
         "path": "package.json",
         "origin": "tracked",
         "state": "present",
-        "digest": "a2cdd80457e1d82f4b030615086d33b74edbc8147ca4325b6eb30ad6393e6ea0",
-        "size": 2259
+        "digest": "3e943eab714524a556292f20fc774e3a2199407ee18a140a6feca4ee0643cc61",
+        "size": 2261
       },
       {
         "path": "scripts/check-bundle.mjs",
@@ -130,8 +130,8 @@
         "path": "src-tauri/Cargo.toml",
         "origin": "tracked",
         "state": "present",
-        "digest": "c79e3d4f49137dcbf84133a56396ed37942cc8d8012140e617d6be61c91411ea",
-        "size": 1146
+        "digest": "33a0a589d2cd7078e78e8dae5724ee2d13d810219b5d8cf3f8b9962ff1a1f9a0",
+        "size": 1206
       },
       {
         "path": "src-tauri/build.rs",
@@ -158,8 +158,8 @@
         "path": "src-tauri/src/document_access.rs",
         "origin": "tracked",
         "state": "present",
-        "digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
-        "size": 55676
+        "digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
+        "size": 56416
       },
       {
         "path": "src-tauri/src/file_associations.rs",
@@ -291,8 +291,8 @@
         "path": "src/document-find.js",
         "origin": "tracked",
         "state": "present",
-        "digest": "9abbdbf576c90834e937c6fe843177b9a21312af82249415eea7f090580de64d",
-        "size": 4973
+        "digest": "160f5eaead973e720b8ef2a7c7c8d97def26db34840f0175b57e4995dfe0744f",
+        "size": 6620
       },
       {
         "path": "src/document-find.test.js",
@@ -354,8 +354,8 @@
         "path": "src/document-payload.js",
         "origin": "tracked",
         "state": "present",
-        "digest": "d21e3cf75b0bb86732ba8399c510b0e58a64299c51b9342770d2f07ef74463de",
-        "size": 2857
+        "digest": "550b019cd0feb1cbe3638e1e3f3da6a85f4b81bcce60f7181de95314350f1a43",
+        "size": 2859
       },
       {
         "path": "src/document-save-coordinator.js",
@@ -375,8 +375,8 @@
         "path": "src/document-session.js",
         "origin": "tracked",
         "state": "present",
-        "digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
-        "size": 25084
+        "digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
+        "size": 28765
       },
       {
         "path": "src/document-session.test.js",
@@ -638,6 +638,20 @@
         "size": 3681
       },
       {
+        "path": "src/read-virtualizer.js",
+        "origin": "tracked",
+        "state": "present",
+        "digest": "8c37e3400a262dc7623de394e850c0fce9e9695e92152cb212f110fb500b155b",
+        "size": 13316
+      },
+      {
+        "path": "src/read-virtualizer.test.js",
+        "origin": "tracked",
+        "state": "present",
+        "digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+        "size": 805
+      },
+      {
         "path": "src/reader-controls.js",
         "origin": "tracked",
         "state": "present",
@@ -739,8 +753,8 @@
         "path": "src/reading-navigation-controller.js",
         "origin": "tracked",
         "state": "present",
-        "digest": "a468c1974cbd35b316a37ab5c8577394dc814dd9d4738caef272507651bec8a5",
-        "size": 34274
+        "digest": "744b0783530e5b3820c28caa06b810b04a67da88a21742018e421babef4afd04",
+        "size": 35572
       },
       {
         "path": "src/reading-navigation-controller.test.js",
@@ -897,12 +911,12 @@
         "size": 297
       }
     ],
-    "digest": "384220fcebe565efac1dfe740246e1de0eed82c6969732d0ba35e19b2dc9db3d"
+    "digest": "21f6668e317b7fd2d7a5bb142fb0b3411ceae5e63528523cdd4d2ace816be252"
   },
-  "source_digest": "2c04c5ad341a33b6799fbc9bb7c149cf940064b60b7aa1b03353b0f759a95e03",
+  "source_digest": "61bd9db814f95cf843c646b3c1bedc46a3abd6fe079b43ec7b0c4fac8fcad0c5",
   "artifact_hashes": {
-    "codemap.json": "4b966a19b5b2194da589606d30b571717f5e6e279e5c1d5b4da12df9602d6421",
-    "codemap.md": "d3cfc469e59dd0f3fd8bca57b6c6a695acdaa633132921da9ebdfd428c05dc64",
-    "codemap.html": "3e8c328a5a505b4f4a907c929dca66107acb17d07fa4d896ffeb2d533cd0f702"
+    "codemap.json": "f0d75e4427ec5b258222b9f3411f14ea73eb5828f76ea7d51afc0c8c600694d3",
+    "codemap.md": "48a6c14850477f7f9cd880302cdca22c96c9ea014720ef2e816f32ca88e48f57",
+    "codemap.html": "2446890ae7ad4b3e99882267d8f779eb5d7c0e8078d34d292384641ecaecd1c9"
   }
 }

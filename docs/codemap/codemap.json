@@ -1,13 +1,13 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-10-24T19:17:21Z",
-  "generated_from_commit": "e94a2df20c337d72face606ee17fee959046cab1",
+  "generated_at": "2026-12-08T00:25:55Z",
+  "generated_from_commit": "524a2abf1ff92baf74474315d94fdc3f4bcbc895",
   "scope": [
     "."
   ],
   "analysis": {
     "version": "syntax-1",
-    "digest": "96e36f012ebfed8f88e81298e738e1c64801c7245f18e598ae77c684b0b22329"
+    "digest": "ae6d608d107619ec3efae990b53b43e523c90e8f5d2c3e86ab86c9e8ec95d260"
   },
   "inventory": {
     "policy": {
@@ -68,8 +68,8 @@
         "path": "package.json",
         "origin": "tracked",
         "state": "present",
-        "digest": "a2cdd80457e1d82f4b030615086d33b74edbc8147ca4325b6eb30ad6393e6ea0",
-        "size": 2259
+        "digest": "3e943eab714524a556292f20fc774e3a2199407ee18a140a6feca4ee0643cc61",
+        "size": 2261
       },
       {
         "path": "scripts/check-bundle.mjs",
@@ -131,8 +131,8 @@
         "path": "src-tauri/Cargo.toml",
         "origin": "tracked",
         "state": "present",
-        "digest": "c79e3d4f49137dcbf84133a56396ed37942cc8d8012140e617d6be61c91411ea",
-        "size": 1146
+        "digest": "33a0a589d2cd7078e78e8dae5724ee2d13d810219b5d8cf3f8b9962ff1a1f9a0",
+        "size": 1206
       },
       {
         "path": "src-tauri/build.rs",
@@ -159,8 +159,8 @@
         "path": "src-tauri/src/document_access.rs",
         "origin": "tracked",
         "state": "present",
-        "digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
-        "size": 55676
+        "digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
+        "size": 56416
       },
       {
         "path": "src-tauri/src/file_associations.rs",
@@ -292,8 +292,8 @@
         "path": "src/document-find.js",
         "origin": "tracked",
         "state": "present",
-        "digest": "9abbdbf576c90834e937c6fe843177b9a21312af82249415eea7f090580de64d",
-        "size": 4973
+        "digest": "160f5eaead973e720b8ef2a7c7c8d97def26db34840f0175b57e4995dfe0744f",
+        "size": 6620
       },
       {
         "path": "src/document-find.test.js",
@@ -355,8 +355,8 @@
         "path": "src/document-payload.js",
         "origin": "tracked",
         "state": "present",
-        "digest": "d21e3cf75b0bb86732ba8399c510b0e58a64299c51b9342770d2f07ef74463de",
-        "size": 2857
+        "digest": "550b019cd0feb1cbe3638e1e3f3da6a85f4b81bcce60f7181de95314350f1a43",
+        "size": 2859
       },
       {
         "path": "src/document-save-coordinator.js",
@@ -376,8 +376,8 @@
         "path": "src/document-session.js",
         "origin": "tracked",
         "state": "present",
-        "digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
-        "size": 25084
+        "digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
+        "size": 28765
       },
       {
         "path": "src/document-session.test.js",
@@ -639,6 +639,20 @@
         "size": 3681
       },
       {
+        "path": "src/read-virtualizer.js",
+        "origin": "tracked",
+        "state": "present",
+        "digest": "8c37e3400a262dc7623de394e850c0fce9e9695e92152cb212f110fb500b155b",
+        "size": 13316
+      },
+      {
+        "path": "src/read-virtualizer.test.js",
+        "origin": "tracked",
+        "state": "present",
+        "digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+        "size": 805
+      },
+      {
         "path": "src/reader-controls.js",
         "origin": "tracked",
         "state": "present",
@@ -740,8 +754,8 @@
         "path": "src/reading-navigation-controller.js",
         "origin": "tracked",
         "state": "present",
-        "digest": "a468c1974cbd35b316a37ab5c8577394dc814dd9d4738caef272507651bec8a5",
-        "size": 34274
+        "digest": "744b0783530e5b3820c28caa06b810b04a67da88a21742018e421babef4afd04",
+        "size": 35572
       },
       {
         "path": "src/reading-navigation-controller.test.js",
@@ -898,12 +912,12 @@
         "size": 297
       }
     ],
-    "digest": "384220fcebe565efac1dfe740246e1de0eed82c6969732d0ba35e19b2dc9db3d"
+    "digest": "21f6668e317b7fd2d7a5bb142fb0b3411ceae5e63528523cdd4d2ace816be252"
   },
   "coverage": {
-    "discovered_files": 270,
-    "included_files": 122,
-    "analyzed_files": 117,
+    "discovered_files": 278,
+    "included_files": 124,
+    "analyzed_files": 119,
     "configuration_files": 1,
     "file_statuses": [
       {
@@ -1247,6 +1261,14 @@
         "status": "analyzed"
       },
       {
+        "path": "src/read-virtualizer.js",
+        "status": "analyzed"
+      },
+      {
+        "path": "src/read-virtualizer.test.js",
+        "status": "analyzed"
+      },
+      {
         "path": "src/reader-controls.js",
         "status": "analyzed"
       },
@@ -1461,6 +1483,10 @@
         "reason": "not-source"
       },
       {
+        "path": "CONTEXT.md",
+        "reason": "not-source"
+      },
+      {
         "path": "CONTRIBUTING.md",
         "reason": "not-source"
       },
@@ -1509,7 +1535,23 @@
         "reason": "not-source"
       },
       {
+        "path": "docs/PERF-2026-10-30.md",
+        "reason": "not-source"
+      },
+      {
         "path": "docs/THEMES.md",
+        "reason": "not-source"
+      },
+      {
+        "path": "docs/agents/domain.md",
+        "reason": "not-source"
+      },
+      {
+        "path": "docs/agents/issue-tracker.md",
+        "reason": "not-source"
+      },
+      {
+        "path": "docs/agents/triage-labels.md",
         "reason": "not-source"
       },
       {
@@ -1710,6 +1752,10 @@
       },
       {
         "path": "pnpm-lock.yaml",
+        "reason": "not-source"
+      },
+      {
+        "path": "pnpm-workspace.yaml",
         "reason": "not-source"
       },
       {
@@ -6917,6 +6963,7 @@
         "src/main.test.js",
         "src/open-intent-controller.test.js",
         "src/path-theme-memory.test.js",
+        "src/read-virtualizer.test.js",
         "src/reader-controls.test.js",
         "src/reader-keyboard-controller.test.js",
         "src/reader-preferences.test.js",
@@ -7352,6 +7399,20 @@
             "end_line": 1,
             "extractor": "tree-sitter-javascript",
             "source_digest": "0e9d628aeadee83bb50826caa2aa1ebd750e1366ee6215a227e4a5b7dd1874a8",
+            "kind": "import",
+            "resolved_target": "external:javascript:vitest"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "imports",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "import { describe, expect, it } from 'vitest';",
+            "start_line": 1,
+            "end_line": 1,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
             "kind": "import",
             "resolved_target": "external:javascript:vitest"
           }
@@ -32630,6 +32691,126 @@
           }
         },
         {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "describe('read virtualizer helpers', () => {\n  it('drops block marks from short documents', () => {\n    const html = `${READ_BLOCK_MARK}<h1>A</h1>\\n${READ_BLOCK_MARK}<p>B</p>\\n`;\n    expect(stripReadBlockMarks(html)).toBe('<h1>A</h1>\\n<p>B</p>\\n');\n    expect(stripReadBlockMarks('<p>plain</p>')).toBe('<p>plain</p>');\n  });\n\n  it('windows only long marked documents', () => {\n    const block = `${READ_BLOCK_MARK}<p>${'x'.repeat(1000)}</p>\\n`;\n    expect(shouldVirtualizeRead(block.repeat(400))).toBe(true);\n    expect(shouldVirtualizeRead(block.repeat(10))).toBe(false);\n    expect(shouldVirtualizeRead('<p>x</p>'.repeat(100_000))).toBe(false);\n  });\n})",
+            "start_line": 4,
+            "end_line": 17,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "describe"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "it('drops block marks from short documents', () => {\n    const html = `${READ_BLOCK_MARK}<h1>A</h1>\\n${READ_BLOCK_MARK}<p>B</p>\\n`;\n    expect(stripReadBlockMarks(html)).toBe('<h1>A</h1>\\n<p>B</p>\\n');\n    expect(stripReadBlockMarks('<p>plain</p>')).toBe('<p>plain</p>');\n  })",
+            "start_line": 5,
+            "end_line": 9,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "it"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "expect(stripReadBlockMarks(html))",
+            "start_line": 7,
+            "end_line": 7,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "expect"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "expect(stripReadBlockMarks('<p>plain</p>'))",
+            "start_line": 8,
+            "end_line": 8,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "expect"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "it('windows only long marked documents', () => {\n    const block = `${READ_BLOCK_MARK}<p>${'x'.repeat(1000)}</p>\\n`;\n    expect(shouldVirtualizeRead(block.repeat(400))).toBe(true);\n    expect(shouldVirtualizeRead(block.repeat(10))).toBe(false);\n    expect(shouldVirtualizeRead('<p>x</p>'.repeat(100_000))).toBe(false);\n  })",
+            "start_line": 11,
+            "end_line": 16,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "it"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "expect(shouldVirtualizeRead(block.repeat(400)))",
+            "start_line": 13,
+            "end_line": 13,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "expect"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "expect(shouldVirtualizeRead(block.repeat(10)))",
+            "start_line": 14,
+            "end_line": 14,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "expect"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "expect(shouldVirtualizeRead('<p>x</p>'.repeat(100_000)))",
+            "start_line": 15,
+            "end_line": 15,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "expect"
+          }
+        },
+        {
           "test": "src/reader-controls.test.js",
           "type": "calls",
           "location": {
@@ -42630,6 +42811,16 @@
           "type_only": false
         },
         {
+          "id": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "type_only": false
+        },
+        {
+          "id": "src/read-virtualizer.test.js",
+          "type": "imports",
+          "type_only": false
+        },
+        {
           "id": "src/reader-controls.test.js",
           "type": "calls",
           "type_only": false
@@ -42996,7 +43187,7 @@
             "start_line": 1,
             "end_line": 1,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "import",
             "resolved_target": "external:rust:pulldown_cmark"
           },
@@ -43006,7 +43197,7 @@
             "start_line": 1,
             "end_line": 1,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "import",
             "resolved_target": "external:rust:pulldown_cmark"
           },
@@ -43016,7 +43207,7 @@
             "start_line": 1,
             "end_line": 1,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "import",
             "resolved_target": "external:rust:pulldown_cmark"
           }
@@ -43078,7 +43269,7 @@
             "start_line": 2,
             "end_line": 2,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "import",
             "resolved_target": "external:rust:serde"
           }
@@ -43314,7 +43505,7 @@
             "start_line": 1,
             "end_line": 1,
             "extractor": "json-manifest",
-            "source_digest": "a2cdd80457e1d82f4b030615086d33b74edbc8147ca4325b6eb30ad6393e6ea0",
+            "source_digest": "3e943eab714524a556292f20fc774e3a2199407ee18a140a6feca4ee0643cc61",
             "kind": "file"
           }
         ]
@@ -43816,7 +44007,7 @@
             "start_line": 1,
             "end_line": 1,
             "extractor": "configuration",
-            "source_digest": "c79e3d4f49137dcbf84133a56396ed37942cc8d8012140e617d6be61c91411ea",
+            "source_digest": "33a0a589d2cd7078e78e8dae5724ee2d13d810219b5d8cf3f8b9962ff1a1f9a0",
             "kind": "file"
           }
         ]
@@ -44114,28 +44305,28 @@
           {
             "path": "src-tauri/src/document_access.rs",
             "symbol": "DocumentPayload",
-            "start_line": 18,
-            "end_line": 18,
+            "start_line": 20,
+            "end_line": 20,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "definition"
           },
           {
             "path": "src-tauri/src/document_access.rs",
             "symbol": "SaveDocumentResult",
-            "start_line": 35,
-            "end_line": 35,
+            "start_line": 37,
+            "end_line": 37,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "definition"
           },
           {
             "path": "src-tauri/src/document_access.rs",
             "symbol": "open_document",
-            "start_line": 42,
-            "end_line": 42,
+            "start_line": 44,
+            "end_line": 44,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "definition"
           }
         ]
@@ -46118,7 +46309,7 @@
             "start_line": 1,
             "end_line": 1,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "9abbdbf576c90834e937c6fe843177b9a21312af82249415eea7f090580de64d",
+            "source_digest": "160f5eaead973e720b8ef2a7c7c8d97def26db34840f0175b57e4995dfe0744f",
             "kind": "definition"
           },
           {
@@ -46127,7 +46318,7 @@
             "start_line": 7,
             "end_line": 7,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "9abbdbf576c90834e937c6fe843177b9a21312af82249415eea7f090580de64d",
+            "source_digest": "160f5eaead973e720b8ef2a7c7c8d97def26db34840f0175b57e4995dfe0744f",
             "kind": "definition"
           }
         ]
@@ -47422,7 +47613,7 @@
             "start_line": 5,
             "end_line": 5,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "d21e3cf75b0bb86732ba8399c510b0e58a64299c51b9342770d2f07ef74463de",
+            "source_digest": "550b019cd0feb1cbe3638e1e3f3da6a85f4b81bcce60f7181de95314350f1a43",
             "kind": "definition"
           },
           {
@@ -47431,7 +47622,7 @@
             "start_line": 6,
             "end_line": 6,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "d21e3cf75b0bb86732ba8399c510b0e58a64299c51b9342770d2f07ef74463de",
+            "source_digest": "550b019cd0feb1cbe3638e1e3f3da6a85f4b81bcce60f7181de95314350f1a43",
             "kind": "definition"
           },
           {
@@ -47440,7 +47631,7 @@
             "start_line": 7,
             "end_line": 7,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "d21e3cf75b0bb86732ba8399c510b0e58a64299c51b9342770d2f07ef74463de",
+            "source_digest": "550b019cd0feb1cbe3638e1e3f3da6a85f4b81bcce60f7181de95314350f1a43",
             "kind": "definition"
           }
         ]
@@ -47757,28 +47948,28 @@
           {
             "path": "src/document-session.js",
             "symbol": "MAX_LOCAL_IMAGES",
-            "start_line": 19,
-            "end_line": 19,
+            "start_line": 20,
+            "end_line": 20,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "definition"
           },
           {
             "path": "src/document-session.js",
             "symbol": "IMAGE_LOAD_CONCURRENCY",
-            "start_line": 20,
-            "end_line": 20,
+            "start_line": 21,
+            "end_line": 21,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "definition"
           },
           {
             "path": "src/document-session.js",
             "symbol": "errorMessage",
-            "start_line": 22,
-            "end_line": 22,
+            "start_line": 23,
+            "end_line": 23,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "definition"
           }
         ]
@@ -47868,6 +48059,16 @@
         },
         {
           "id": "src/markdown-source.js",
+          "type": "imports",
+          "type_only": false
+        },
+        {
+          "id": "src/read-virtualizer.js",
+          "type": "calls",
+          "type_only": false
+        },
+        {
+          "id": "src/read-virtualizer.js",
           "type": "imports",
           "type_only": false
         }
@@ -53882,6 +54083,230 @@
       "parent": "src"
     },
     {
+      "id": "src/read-virtualizer.js",
+      "path": "src/read-virtualizer.js",
+      "label": "read-virtualizer.js",
+      "type": "module",
+      "boundary": "Repository",
+      "entrypoints": [],
+      "tests": [
+        "src/read-virtualizer.test.js"
+      ],
+      "test_evidence": [
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "imports",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "import { READ_BLOCK_MARK, shouldVirtualizeRead, stripReadBlockMarks } from './read-virtualizer.js';",
+            "start_line": 2,
+            "end_line": 2,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "import",
+            "resolved_target": "src/read-virtualizer.js"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "stripReadBlockMarks(html)",
+            "start_line": 7,
+            "end_line": 7,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "stripReadBlockMarks"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "stripReadBlockMarks('<p>plain</p>')",
+            "start_line": 8,
+            "end_line": 8,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "stripReadBlockMarks"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "shouldVirtualizeRead(block.repeat(400))",
+            "start_line": 13,
+            "end_line": 13,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "shouldVirtualizeRead"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "shouldVirtualizeRead(block.repeat(10))",
+            "start_line": 14,
+            "end_line": 14,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "shouldVirtualizeRead"
+          }
+        },
+        {
+          "test": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "location": {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "shouldVirtualizeRead('<p>x</p>'.repeat(100_000))",
+            "start_line": 15,
+            "end_line": 15,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "shouldVirtualizeRead"
+          }
+        }
+      ],
+      "analysis": "analyzed",
+      "is_test": false,
+      "symbols": [
+        "DEFAULT_BLOCK_HEIGHT",
+        "ENTITIES",
+        "LINE_ATTRIBUTE",
+        "MIN_MARGIN",
+        "READ_BLOCK_MARK",
+        "VIRTUALIZE_MIN_BLOCKS",
+        "VIRTUALIZE_MIN_HTML_LENGTH",
+        "createReadVirtualizer",
+        "decodeEntities",
+        "shouldVirtualizeRead",
+        "stripReadBlockMarks"
+      ],
+      "evidence": {
+        "status": "verified",
+        "locations": [
+          {
+            "path": "src/read-virtualizer.js",
+            "symbol": "READ_BLOCK_MARK",
+            "start_line": 11,
+            "end_line": 11,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "8c37e3400a262dc7623de394e850c0fce9e9695e92152cb212f110fb500b155b",
+            "kind": "definition"
+          },
+          {
+            "path": "src/read-virtualizer.js",
+            "symbol": "VIRTUALIZE_MIN_HTML_LENGTH",
+            "start_line": 13,
+            "end_line": 13,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "8c37e3400a262dc7623de394e850c0fce9e9695e92152cb212f110fb500b155b",
+            "kind": "definition"
+          },
+          {
+            "path": "src/read-virtualizer.js",
+            "symbol": "VIRTUALIZE_MIN_BLOCKS",
+            "start_line": 14,
+            "end_line": 14,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "8c37e3400a262dc7623de394e850c0fce9e9695e92152cb212f110fb500b155b",
+            "kind": "definition"
+          }
+        ]
+      },
+      "callers": [
+        {
+          "id": "src/document-session.js",
+          "type": "calls",
+          "type_only": false
+        },
+        {
+          "id": "src/document-session.js",
+          "type": "imports",
+          "type_only": false
+        },
+        {
+          "id": "src/read-virtualizer.test.js",
+          "type": "calls",
+          "type_only": false
+        },
+        {
+          "id": "src/read-virtualizer.test.js",
+          "type": "imports",
+          "type_only": false
+        }
+      ],
+      "callees": [],
+      "parent": "src"
+    },
+    {
+      "id": "src/read-virtualizer.test.js",
+      "path": "src/read-virtualizer.test.js",
+      "label": "read-virtualizer.test.js",
+      "type": "module",
+      "boundary": "Repository",
+      "entrypoints": [],
+      "tests": [],
+      "test_evidence": [],
+      "analysis": "analyzed",
+      "is_test": true,
+      "symbols": [],
+      "evidence": {
+        "status": "inventory",
+        "locations": [
+          {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "import { describe, expect, it } from 'vitest';",
+            "start_line": 1,
+            "end_line": 1,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "file"
+          }
+        ]
+      },
+      "callers": [],
+      "callees": [
+        {
+          "id": "external:javascript:vitest",
+          "type": "calls",
+          "type_only": false
+        },
+        {
+          "id": "external:javascript:vitest",
+          "type": "imports",
+          "type_only": false
+        },
+        {
+          "id": "src/read-virtualizer.js",
+          "type": "calls",
+          "type_only": false
+        },
+        {
+          "id": "src/read-virtualizer.js",
+          "type": "imports",
+          "type_only": false
+        }
+      ],
+      "parent": "src"
+    },
+    {
       "id": "src/reader-controls.js",
       "path": "src/reader-controls.js",
       "label": "reader-controls.js",
@@ -56356,7 +56781,7 @@
             "start_line": 12,
             "end_line": 12,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "a468c1974cbd35b316a37ab5c8577394dc814dd9d4738caef272507651bec8a5",
+            "source_digest": "744b0783530e5b3820c28caa06b810b04a67da88a21742018e421babef4afd04",
             "kind": "definition"
           }
         ]
@@ -60538,17 +60963,17 @@
       "to": "external:rust:pulldown_cmark",
       "type": "calls",
       "type_only": false,
-      "evidence_count": 8,
+      "evidence_count": 10,
       "evidence": {
         "status": "verified",
         "locations": [
           {
             "path": "src-tauri/src/document_access.rs",
             "symbol": "Options::empty()",
-            "start_line": 798,
-            "end_line": 798,
+            "start_line": 800,
+            "end_line": 800,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "call",
             "resolved_target": "external:rust:pulldown_cmark",
             "target_symbol": "empty"
@@ -60556,21 +60981,21 @@
           {
             "path": "src-tauri/src/document_access.rs",
             "symbol": "Parser::new_ext(content, options)",
-            "start_line": 809,
-            "end_line": 809,
+            "start_line": 812,
+            "end_line": 812,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "call",
             "resolved_target": "external:rust:pulldown_cmark",
             "target_symbol": "new_ext"
           },
           {
             "path": "src-tauri/src/document_access.rs",
-            "symbol": "Event::Html(\n                    format!(\n                        \"<span class=\\\"source-line-anchor\\\" data-source-line=\\\"{source_line}\\\" aria-hidden=\\\"true\\\"></span>\"\n                    )\n                    .into(),\n                )",
-            "start_line": 816,
-            "end_line": 821,
+            "symbol": "Event::Html(READ_BLOCK_MARK.into())",
+            "start_line": 820,
+            "end_line": 820,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "call",
             "resolved_target": "external:rust:pulldown_cmark",
             "target_symbol": "Html"
@@ -60594,7 +61019,7 @@
             "start_line": 1,
             "end_line": 1,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "import",
             "resolved_target": "external:rust:pulldown_cmark"
           }
@@ -60617,7 +61042,7 @@
             "start_line": 2,
             "end_line": 2,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "import",
             "resolved_target": "external:rust:serde"
           }
@@ -60637,10 +61062,10 @@
           {
             "path": "src-tauri/src/document_access.rs",
             "symbol": "AtomicU64::new(1)",
-            "start_line": 13,
-            "end_line": 13,
+            "start_line": 15,
+            "end_line": 15,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "call",
             "resolved_target": "external:rust:std",
             "target_symbol": "new"
@@ -60648,10 +61073,10 @@
           {
             "path": "src-tauri/src/document_access.rs",
             "symbol": "Mutex::new(())",
-            "start_line": 14,
-            "end_line": 14,
+            "start_line": 16,
+            "end_line": 16,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "call",
             "resolved_target": "external:rust:std",
             "target_symbol": "new"
@@ -60659,10 +61084,10 @@
           {
             "path": "src-tauri/src/document_access.rs",
             "symbol": "fs::canonicalize(file_path)",
-            "start_line": 44,
-            "end_line": 44,
+            "start_line": 46,
+            "end_line": 46,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "call",
             "resolved_target": "external:rust:std",
             "target_symbol": "canonicalize"
@@ -60686,7 +61111,7 @@
             "start_line": 3,
             "end_line": 3,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "import",
             "resolved_target": "external:rust:std"
           },
@@ -60696,7 +61121,7 @@
             "start_line": 4,
             "end_line": 4,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "import",
             "resolved_target": "external:rust:std"
           },
@@ -60706,7 +61131,7 @@
             "start_line": 5,
             "end_line": 5,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "import",
             "resolved_target": "external:rust:std"
           }
@@ -60726,10 +61151,10 @@
           {
             "path": "src-tauri/src/document_access.rs",
             "symbol": "crate::cp437::decode(bytes)",
-            "start_line": 562,
-            "end_line": 562,
+            "start_line": 564,
+            "end_line": 564,
             "extractor": "tree-sitter-rust",
-            "source_digest": "5395eca62e5b36cbac52f4fa82df8e632431afd47d59ae9fb5174fa1e0dbd9b3",
+            "source_digest": "37a70a1eddc1404d48528a63e6c268e9e8e48d1f02061034fc3df6ab638ade90",
             "kind": "call",
             "resolved_target": "src-tauri/src/cp437.rs",
             "target_symbol": "decode"
@@ -64163,10 +64588,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "getDisplayName(path)",
-            "start_line": 30,
-            "end_line": 30,
+            "start_line": 31,
+            "end_line": 31,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/document-path.js",
             "target_symbol": "getDisplayName"
@@ -64174,10 +64599,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "getImageSourcePolicy(image.dataset.documentSource)",
-            "start_line": 323,
-            "end_line": 323,
+            "start_line": 331,
+            "end_line": 331,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/document-path.js",
             "target_symbol": "getImageSourcePolicy"
@@ -64185,10 +64610,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "getDisplayName(path)",
-            "start_line": 454,
-            "end_line": 454,
+            "start_line": 462,
+            "end_line": 462,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/document-path.js",
             "target_symbol": "getDisplayName"
@@ -64212,7 +64637,7 @@
             "start_line": 1,
             "end_line": 1,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "import",
             "resolved_target": "src/document-path.js"
           }
@@ -64232,10 +64657,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "normalizeDocumentPayload(await adapters.documents.open(path))",
-            "start_line": 506,
-            "end_line": 506,
+            "start_line": 621,
+            "end_line": 621,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/document-payload.js",
             "target_symbol": "normalizeDocumentPayload"
@@ -64256,10 +64681,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "import { normalizeDocumentPayload } from './document-payload.js';",
-            "start_line": 2,
-            "end_line": 2,
+            "start_line": 3,
+            "end_line": 3,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "import",
             "resolved_target": "src/document-payload.js"
           }
@@ -64279,10 +64704,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "imageMimeForFormat(openedDocument?.format)",
-            "start_line": 416,
-            "end_line": 416,
+            "start_line": 424,
+            "end_line": 424,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/format-detect.js",
             "target_symbol": "imageMimeForFormat"
@@ -64303,10 +64728,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "import('./format-readers.js')",
-            "start_line": 518,
-            "end_line": 518,
+            "start_line": 633,
+            "end_line": 633,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "import",
             "resolved_target": "src/format-readers.js"
           }
@@ -64326,10 +64751,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "resolveFormatId(state.path, state.document)",
-            "start_line": 303,
-            "end_line": 303,
+            "start_line": 311,
+            "end_line": 311,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/format-registry.js",
             "target_symbol": "resolveFormatId"
@@ -64337,10 +64762,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "isMarkdownFormat(format, { kind: state.document.kind })",
-            "start_line": 304,
-            "end_line": 304,
+            "start_line": 312,
+            "end_line": 312,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/format-registry.js",
             "target_symbol": "isMarkdownFormat"
@@ -64348,10 +64773,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "resolveFormatId(path, openedDocument)",
-            "start_line": 509,
-            "end_line": 509,
+            "start_line": 624,
+            "end_line": 624,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/format-registry.js",
             "target_symbol": "resolveFormatId"
@@ -64372,10 +64797,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "import {\r\n  getHighlightLanguage,\r\n  getReadRenderer,\r\n  imageMimeForFormat,\r\n  isImageFormat,\r\n  isMarkdownFormat,\r\n  resolveFormatId,\r\n} from './format-registry.js';",
-            "start_line": 10,
-            "end_line": 17,
+            "start_line": 11,
+            "end_line": 18,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "import",
             "resolved_target": "src/format-registry.js"
           }
@@ -64395,10 +64820,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "import('./image-document-viewer.js')",
-            "start_line": 445,
-            "end_line": 445,
+            "start_line": 453,
+            "end_line": 453,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "import",
             "resolved_target": "src/image-document-viewer.js"
           }
@@ -64418,10 +64843,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "getImageMimeType(policy.source)",
-            "start_line": 329,
-            "end_line": 329,
+            "start_line": 337,
+            "end_line": 337,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/image-resources.js",
             "target_symbol": "getImageMimeType"
@@ -64429,10 +64854,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "getImageMimeType(path)",
-            "start_line": 421,
-            "end_line": 421,
+            "start_line": 429,
+            "end_line": 429,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/image-resources.js",
             "target_symbol": "getImageMimeType"
@@ -64440,10 +64865,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "toUint8Array(bytes)",
-            "start_line": 464,
-            "end_line": 464,
+            "start_line": 472,
+            "end_line": 472,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/image-resources.js",
             "target_symbol": "toUint8Array"
@@ -64464,10 +64889,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "import {\r\n  ImageResourceBudgetError,\r\n  ImageResourcePool,\r\n  getImageMimeType,\r\n  toUint8Array,\r\n} from './image-resources.js';",
-            "start_line": 4,
-            "end_line": 9,
+            "start_line": 5,
+            "end_line": 10,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "import",
             "resolved_target": "src/image-resources.js"
           }
@@ -64487,10 +64912,10 @@
           {
             "path": "src/document-session.js",
             "symbol": "getMarkdownSourceTokenRanges(line)",
-            "start_line": 96,
-            "end_line": 96,
+            "start_line": 97,
+            "end_line": 97,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "call",
             "resolved_target": "src/markdown-source.js",
             "target_symbol": "getMarkdownSourceTokenRanges"
@@ -64511,12 +64936,81 @@
           {
             "path": "src/document-session.js",
             "symbol": "import { getMarkdownSourceTokenRanges } from './markdown-source.js';",
-            "start_line": 3,
-            "end_line": 3,
+            "start_line": 4,
+            "end_line": 4,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "5f67fcf9ac3d28dfb630ee1831e2c133f58832caab9605f159510f5c39b90945",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
             "kind": "import",
             "resolved_target": "src/markdown-source.js"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge:d02e58bba7db05909408",
+      "from": "src/document-session.js",
+      "to": "src/read-virtualizer.js",
+      "type": "calls",
+      "type_only": false,
+      "evidence_count": 3,
+      "evidence": {
+        "status": "verified",
+        "locations": [
+          {
+            "path": "src/document-session.js",
+            "symbol": "createReadVirtualizer({\r\n      window,\r\n      content,\r\n      scroller: readerPage,\r\n      onMount: (fragment) => {\r\n        const images = [...fragment.querySelectorAll('img')];\r\n        images.forEach((image) => {\r\n          image.dataset.documentSource = image.getAttribute('src') || '';\r\n          image.removeAttribute('src');\r\n        });\r\n        images.slice(MAX_LOCAL_IMAGES).forEach((image) => {\r\n          renderImageError(document, image, 'Image limit exceeded');\r\n        });\r\n        fragment.querySelectorAll('.mermaid').forEach((diagram) => { diagram.dataset.mermaidPending = 'true'; });\r\n        return enhanceReadSurface({\r\n          window,\r\n          document,\r\n          content: fragment,\r\n          clipboard,\r\n          onToast: hooks.onToast,\r\n          onDiagnostic: hooks.onDiagnostic,\r\n          isCurrent: scope.isCurrent,\r\n        });\r\n      },\r\n      onMounted: (nodes) => {\r\n        const targetSelector = 'img[data-document-source], .mermaid';\r\n        const targets = nodes.filter((node) => node.nodeType === 1).flatMap((element) => [\r\n          ...(element.matches(targetSelector) ? [element] : []),\r\n          ...element.querySelectorAll(targetSelector),\r\n        ]);\r\n        observeEnrichment(targets, candidate);\r\n        void Promise.resolve(adapters.syntax?.highlight?.(content, scope)).catch((error) => {\r\n          if (!isCurrent(candidate)) return;\r\n          hooks.onDiagnostic?.('Syntax highlighting error', error);\r\n          hooks.onWarning?.('Code remains readable without syntax colors');\r\n        });\r\n      },\r\n    })",
+            "start_line": 534,
+            "end_line": 571,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "createReadVirtualizer"
+          },
+          {
+            "path": "src/document-session.js",
+            "symbol": "shouldVirtualizeRead(readHtml)",
+            "start_line": 648,
+            "end_line": 648,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "shouldVirtualizeRead"
+          },
+          {
+            "path": "src/document-session.js",
+            "symbol": "stripReadBlockMarks(readHtml)",
+            "start_line": 650,
+            "end_line": 650,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "stripReadBlockMarks"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge:c7865f561ab4535bb695",
+      "from": "src/document-session.js",
+      "to": "src/read-virtualizer.js",
+      "type": "imports",
+      "type_only": false,
+      "evidence_count": 1,
+      "evidence": {
+        "status": "verified",
+        "locations": [
+          {
+            "path": "src/document-session.js",
+            "symbol": "import { createReadVirtualizer, shouldVirtualizeRead, stripReadBlockMarks } from './read-virtualizer.js';",
+            "start_line": 2,
+            "end_line": 2,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "7c7e0eafd14986395051aa5fd2539c0f5c0a72ad8ad7f2c0f65c6af0d89fe83e",
+            "kind": "import",
+            "resolved_target": "src/read-virtualizer.js"
           }
         ]
       }
@@ -70285,6 +70779,144 @@
       }
     },
     {
+      "id": "edge:5a12059a49b875cc1c6c",
+      "from": "src/read-virtualizer.test.js",
+      "to": "external:javascript:vitest",
+      "type": "calls",
+      "type_only": false,
+      "evidence_count": 8,
+      "evidence": {
+        "status": "verified",
+        "locations": [
+          {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "describe('read virtualizer helpers', () => {\n  it('drops block marks from short documents', () => {\n    const html = `${READ_BLOCK_MARK}<h1>A</h1>\\n${READ_BLOCK_MARK}<p>B</p>\\n`;\n    expect(stripReadBlockMarks(html)).toBe('<h1>A</h1>\\n<p>B</p>\\n');\n    expect(stripReadBlockMarks('<p>plain</p>')).toBe('<p>plain</p>');\n  });\n\n  it('windows only long marked documents', () => {\n    const block = `${READ_BLOCK_MARK}<p>${'x'.repeat(1000)}</p>\\n`;\n    expect(shouldVirtualizeRead(block.repeat(400))).toBe(true);\n    expect(shouldVirtualizeRead(block.repeat(10))).toBe(false);\n    expect(shouldVirtualizeRead('<p>x</p>'.repeat(100_000))).toBe(false);\n  });\n})",
+            "start_line": 4,
+            "end_line": 17,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "describe"
+          },
+          {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "it('drops block marks from short documents', () => {\n    const html = `${READ_BLOCK_MARK}<h1>A</h1>\\n${READ_BLOCK_MARK}<p>B</p>\\n`;\n    expect(stripReadBlockMarks(html)).toBe('<h1>A</h1>\\n<p>B</p>\\n');\n    expect(stripReadBlockMarks('<p>plain</p>')).toBe('<p>plain</p>');\n  })",
+            "start_line": 5,
+            "end_line": 9,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "it"
+          },
+          {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "expect(stripReadBlockMarks(html))",
+            "start_line": 7,
+            "end_line": 7,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "external:javascript:vitest",
+            "target_symbol": "expect"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge:041cf50dcaa098f0810a",
+      "from": "src/read-virtualizer.test.js",
+      "to": "external:javascript:vitest",
+      "type": "imports",
+      "type_only": false,
+      "evidence_count": 1,
+      "evidence": {
+        "status": "verified",
+        "locations": [
+          {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "import { describe, expect, it } from 'vitest';",
+            "start_line": 1,
+            "end_line": 1,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "import",
+            "resolved_target": "external:javascript:vitest"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge:c9fb6efaa775b97ec8c0",
+      "from": "src/read-virtualizer.test.js",
+      "to": "src/read-virtualizer.js",
+      "type": "calls",
+      "type_only": false,
+      "evidence_count": 5,
+      "evidence": {
+        "status": "verified",
+        "locations": [
+          {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "stripReadBlockMarks(html)",
+            "start_line": 7,
+            "end_line": 7,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "stripReadBlockMarks"
+          },
+          {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "stripReadBlockMarks('<p>plain</p>')",
+            "start_line": 8,
+            "end_line": 8,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "stripReadBlockMarks"
+          },
+          {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "shouldVirtualizeRead(block.repeat(400))",
+            "start_line": 13,
+            "end_line": 13,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "call",
+            "resolved_target": "src/read-virtualizer.js",
+            "target_symbol": "shouldVirtualizeRead"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge:51af84aaf3f60420711e",
+      "from": "src/read-virtualizer.test.js",
+      "to": "src/read-virtualizer.js",
+      "type": "imports",
+      "type_only": false,
+      "evidence_count": 1,
+      "evidence": {
+        "status": "verified",
+        "locations": [
+          {
+            "path": "src/read-virtualizer.test.js",
+            "symbol": "import { READ_BLOCK_MARK, shouldVirtualizeRead, stripReadBlockMarks } from './read-virtualizer.js';",
+            "start_line": 2,
+            "end_line": 2,
+            "extractor": "tree-sitter-javascript",
+            "source_digest": "857f5c96feb1e542593af0dab17580b6ddfdf1d305f688d09f5320a8f4c10685",
+            "kind": "import",
+            "resolved_target": "src/read-virtualizer.js"
+          }
+        ]
+      }
+    },
+    {
       "id": "edge:bc9eed929e7f697731e6",
       "from": "src/reader-controls.js",
       "to": "src/reader-preferences.js",
@@ -71490,7 +72122,7 @@
             "start_line": 10,
             "end_line": 10,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "a468c1974cbd35b316a37ab5c8577394dc814dd9d4738caef272507651bec8a5",
+            "source_digest": "744b0783530e5b3820c28caa06b810b04a67da88a21742018e421babef4afd04",
             "kind": "import",
             "resolved_target": "src/reader-motion.js"
           }
@@ -71510,10 +72142,10 @@
           {
             "path": "src/reading-navigation-controller.js",
             "symbol": "shouldReduceMotion(window)",
-            "start_line": 160,
-            "end_line": 160,
+            "start_line": 168,
+            "end_line": 168,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "a468c1974cbd35b316a37ab5c8577394dc814dd9d4738caef272507651bec8a5",
+            "source_digest": "744b0783530e5b3820c28caa06b810b04a67da88a21742018e421babef4afd04",
             "kind": "call",
             "resolved_target": "src/reader-preferences.js",
             "target_symbol": "shouldReduceMotion"
@@ -71534,10 +72166,10 @@
           {
             "path": "src/reading-navigation-controller.js",
             "symbol": "getLineGutterLeft({\r\n      viewLeft: viewRect.left,\r\n      stageLeft: stageRect.left,\r\n      paddingLeft: editMode\r\n        ? editorControlLane + (Number.parseFloat(viewStyles.paddingLeft) || 0)\r\n        : Number.parseFloat(viewStyles.paddingLeft) || 0,\r\n      gutterWidth: gutterRect.width || (compact ? 34 : 40),\r\n      gap,\r\n    })",
-            "start_line": 301,
-            "end_line": 309,
+            "start_line": 309,
+            "end_line": 317,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "a468c1974cbd35b316a37ab5c8577394dc814dd9d4738caef272507651bec8a5",
+            "source_digest": "744b0783530e5b3820c28caa06b810b04a67da88a21742018e421babef4afd04",
             "kind": "call",
             "resolved_target": "src/reading-geometry.js",
             "target_symbol": "getLineGutterLeft"
@@ -71545,10 +72177,10 @@
           {
             "path": "src/reading-navigation-controller.js",
             "symbol": "getVisibleSourceLineRange({\r\n        scrollTop,\r\n        clientHeight,\r\n        lineHeight,\r\n        paddingTop,\r\n        lineCount: currentDocument.lineCount,\r\n      })",
-            "start_line": 336,
-            "end_line": 342,
+            "start_line": 344,
+            "end_line": 350,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "a468c1974cbd35b316a37ab5c8577394dc814dd9d4738caef272507651bec8a5",
+            "source_digest": "744b0783530e5b3820c28caa06b810b04a67da88a21742018e421babef4afd04",
             "kind": "call",
             "resolved_target": "src/reading-geometry.js",
             "target_symbol": "getVisibleSourceLineRange"
@@ -71556,10 +72188,10 @@
           {
             "path": "src/reading-navigation-controller.js",
             "symbol": "getCurrentLineFromAnchors(anchors, readingOffset)",
-            "start_line": 358,
-            "end_line": 358,
+            "start_line": 366,
+            "end_line": 366,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "a468c1974cbd35b316a37ab5c8577394dc814dd9d4738caef272507651bec8a5",
+            "source_digest": "744b0783530e5b3820c28caa06b810b04a67da88a21742018e421babef4afd04",
             "kind": "call",
             "resolved_target": "src/reading-geometry.js",
             "target_symbol": "getCurrentLineFromAnchors"
@@ -71583,7 +72215,7 @@
             "start_line": 1,
             "end_line": 9,
             "extractor": "tree-sitter-javascript",
-            "source_digest": "a468c1974cbd35b316a37ab5c8577394dc814dd9d4738caef272507651bec8a5",
+            "source_digest": "744b0783530e5b3820c28caa06b810b04a67da88a21742018e421babef4afd04",
             "kind": "import",
             "resolved_target": "src/reading-geometry.js"
           }
@@ -74359,6 +74991,14 @@
         },
         {
           "kind": "node",
+          "id": "src/read-virtualizer.js"
+        },
+        {
+          "kind": "node",
+          "id": "src/read-virtualizer.test.js"
+        },
+        {
+          "kind": "node",
           "id": "src/reader-controls.js"
         },
         {
@@ -74613,16 +75253,71 @@
       "handler_symbol": "main"
     }
   ],
-  "source_digest": "2c04c5ad341a33b6799fbc9bb7c149cf940064b60b7aa1b03353b0f759a95e03",
+  "source_digest": "61bd9db814f95cf843c646b3c1bedc46a3abd6fe079b43ec7b0c4fac8fcad0c5",
   "changes": {
-    "added_nodes": [],
+    "added_nodes": [
+      {
+        "id": "src/read-virtualizer.js",
+        "path": "src/read-virtualizer.js",
+        "type": "module",
+        "boundary": "Repository"
+      },
+      {
+        "id": "src/read-virtualizer.test.js",
+        "path": "src/read-virtualizer.test.js",
+        "type": "module",
+        "boundary": "Repository"
+      }
+    ],
     "removed_nodes": [],
-    "added_edges": [],
+    "added_edges": [
+      {
+        "from": "src/document-session.js",
+        "to": "src/read-virtualizer.js",
+        "type": "calls",
+        "type_only": false
+      },
+      {
+        "from": "src/document-session.js",
+        "to": "src/read-virtualizer.js",
+        "type": "imports",
+        "type_only": false
+      },
+      {
+        "from": "src/read-virtualizer.test.js",
+        "to": "external:javascript:vitest",
+        "type": "calls",
+        "type_only": false
+      },
+      {
+        "from": "src/read-virtualizer.test.js",
+        "to": "external:javascript:vitest",
+        "type": "imports",
+        "type_only": false
+      },
+      {
+        "from": "src/read-virtualizer.test.js",
+        "to": "src/read-virtualizer.js",
+        "type": "calls",
+        "type_only": false
+      },
+      {
+        "from": "src/read-virtualizer.test.js",
+        "to": "src/read-virtualizer.js",
+        "type": "imports",
+        "type_only": false
+      }
+    ],
     "removed_edges": [],
     "boundary_changes": [],
     "new_cycles": [],
-    "changed": false,
-    "changed_node_ids": []
+    "changed": true,
+    "changed_node_ids": [
+      "external:javascript:vitest",
+      "src/document-session.js",
+      "src/read-virtualizer.js",
+      "src/read-virtualizer.test.js"
+    ]
   },
-  "generation_id": "68cd20e175009ef906f361ab526febd4b882c89303a1be8f71c350cd1f9348e2"
+  "generation_id": "dec4a732249f5319f4cefb7100f635f1dddb1a098ef9eaa69a5a2aed38ef8db8"
 }

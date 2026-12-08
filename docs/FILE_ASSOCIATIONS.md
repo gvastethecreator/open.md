@@ -2,7 +2,9 @@
 
 Packaged builds register `.md`, `.markdown`, and `.txt` as viewer associations. That makes `open.md` available in **Open with**. It does not silently replace the user's default application.
 
-Runtime may also open a small set of plain-text companions (JSON, INI, YAML, TOML, CSV, NFO) and common raster images through drag-and-drop, CLI paths, or a forced Open with. Those formats are not registered associations and do not appear in the file picker filter.
+On Windows, **Set default file types…** also registers every supported type for the current user: Markdown, the plain-text companions, and the raster images in `src/format-parity.json`. Registration points **Open with** at the running executable and then opens the Windows per-type chooser. `.md` is the association that the status treats as the default. The other types appear in that chooser and stay unchanged until you check them. The app never writes the Windows user default itself.
+
+The file picker filter stays Markdown and text. Companions and images still open through drag-and-drop, CLI paths, or Open with.
 
 Format resolution uses the file extension first, then content magic bytes on accepted paths. A text companion that is actually a PNG opens as an image. An image extension whose content is not a valid image fails closed. Unknown extensions are rejected. Payload `format` / `kind` win over path re-guess.
 
@@ -15,7 +17,7 @@ Advanced options → **System**:
 | Control | Default | Effect |
 | --- | --- | --- |
 | **Allow multiple instances** | On | When **on**, each OS launch may start a new process. When **off**, the single-instance plugin reuses the running process and forwards paths. The disk value is read at native boot. Changing the toggle applies on **next launch**. |
-| **Set as default for Markdown…** | Action | Opens or updates the OS default-app path for the packaged Markdown and text types. Never changes the default without this gesture. |
+| **Set default file types…** | Action | Opens the OS default-app flow. On Windows, registers every supported type for the current user and opens the per-type chooser. `.md` is the primary default. Nothing changes until you confirm in the OS dialog. |
 
 Native settings live in the app config directory as `settings.json` (`allowMultipleInstances`). Frontend `localStorage` is not the source of truth for multi-instance mode. Advanced → System controls stay disabled until the first successful native hydrate.
 
@@ -23,11 +25,11 @@ Native settings live in the app config directory as `settings.json` (`allowMulti
 
 | Platform | What the button does | Notes |
 | --- | --- | --- |
-| Windows | Opens **Settings → Default apps** (`ms-settings:defaultapps`) | Silent default changes are blocked by the OS. Packaged installers still register Open With. |
+| Windows | Registers the supported types under the current user, then opens the Windows per-type chooser (`LaunchAdvancedAssociationUI`). If that chooser cannot open, falls back to **Settings → Default apps** for `open.md`. | The app reads `UserChoice` / `UserChoiceLatest` and does not write them. A missing chooser is not treated as a default change. |
 | macOS | Opens System Settings (default apps when available) | Bundle types come from the packaged app. Users can also use Finder → Get Info → Open with → Change All. |
 | Linux | Prefers `xdg-mime default` for `text/markdown` and `text/plain` with known `.desktop` names; falls back to DE settings | Requires a packaged install that publishes a desktop entry. |
 
-`cargo tauri dev` does not install OS associations. The action may open settings or report that a packaged install is required.
+`cargo tauri dev` does not install the packaged associations. On Windows the button still registers the development executable for the current user and opens the chooser; confirming there makes that executable the default for the types you check.
 
 ## Runtime behavior
 
@@ -47,8 +49,8 @@ An event and pending-list replay can expose the same native request. Its stable 
 
 Default-app ownership stays with the operating system and the user:
 
-- **In app:** Advanced options → System → **Set as default for Markdown…**
-- **Windows:** Settings → Apps → Default apps, or right-click a Markdown file → Open with → Choose another app.
+- **In app:** Advanced options → System → **Set default file types…**
+- **Windows:** the in-app chooser, Settings → Apps → Default apps, or right-click a file → Open with → Choose another app.
 - **macOS:** Finder → Get Info → Open with → open.md → Change All.
 - **Linux:** the desktop environment's Default Applications or Open With settings.
 
@@ -57,7 +59,7 @@ Associations are installed by packaged `.msi`/`.exe`, `.dmg`/`.app`, `.deb`, or 
 ## Policy
 
 - Keep the bundle role as `Viewer`.
-- Never change the default application without an explicit OS-owned confirmation, or an in-app button that only opens OS UI / user-scoped `xdg-mime`.
+- Never change the default application without an explicit OS-owned confirmation, or an in-app button that only opens OS UI / user-scoped `xdg-mime`. On Windows the button may register **Open with** entries, and the chooser is what sets the default.
 - Send unsupported paths through the canonical open policy.
 - Preserve the current document when another file is opened from the OS **within the same process**. Use a new window instead.
 - Multiple processes (when allowed) are independent readers. They do not share the open-request queue.

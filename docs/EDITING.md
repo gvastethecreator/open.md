@@ -45,7 +45,7 @@ Open the gear in the title bar, then **Advanced options**.
 - **Zoom animation** controls image zoom motion, subject to reduced motion.
 - **CSV row cap** limits the rows shown in Read. Source keeps the full file.
 - **Allow multiple instances** chooses whether a new launch opens another process. Restart the app after changing it.
-- **Set as default for Markdown…** opens the platform's file association flow. See [File associations](FILE_ASSOCIATIONS.md).
+- **Set default file types…** opens the platform's file association flow. On Windows the chooser lists `.md` and the other supported types; nothing becomes the default until you confirm. See [File associations](FILE_ASSOCIATIONS.md).
 
 ## Source Edit
 

@@ -1,13 +1,13 @@
 # Code map: open.md
 
-Generated: 2026-10-24T19:17:21Z | Commit: `e94a2df20c33` | Schema: 2
-Generation: `68cd20e175009ef906f361ab526febd4b882c89303a1be8f71c350cd1f9348e2`
+Generated: 2026-12-08T00:25:55Z | Commit: `524a2abf1ff9` | Schema: 2
+Generation: `dec4a732249f5319f4cefb7100f635f1dddb1a098ef9eaa69a5a2aed38ef8db8`
 Scope: . | Inventory: working-tree
-Nodes: 143 | Edges: 477 | Flows: 1
+Nodes: 145 | Edges: 483 | Flows: 1
 
 ## Coverage
 
-- Analysis: **partial**; 117 analyzed of 122 included files.
+- Analysis: **partial**; 119 analyzed of 124 included files.
 - Configuration files: 1; omitted untracked files: 0.
 - Unresolved references and analysis limits: 543.
 - Static references and call paths do not prove runtime execution or test coverage.
@@ -30,11 +30,11 @@ Nodes: 143 | Edges: 477 | Flows: 1
 - `external:javascript:pele` | external | External | callers: src/diagram-renderer.js | callees: none | tests: 0 | entry: none
 - `external:javascript:shiki` | external | External | callers: src/syntax-highlighter.js, src/syntax-highlighter.js | callees: none | tests: 0 | entry: none
 - `external:javascript:vite` | external | External | callers: vite.config.js, vite.config.js | callees: none | tests: 0 | entry: none
-- `external:javascript:vitest` | external | External | callers: src/app-loading-screen.test.js, src/app-loading-screen.test.js, src/application-composition.test.js, src/application-composition.test.js | callees: none | tests: 47 | entry: none
+- `external:javascript:vitest` | external | External | callers: src/app-loading-screen.test.js, src/app-loading-screen.test.js, src/application-composition.test.js, src/application-composition.test.js | callees: none | tests: 48 | entry: none
 - `external:python:datetime` | external | External | callers: examples/write_bulk.py, examples/write_bulk.py | callees: none | tests: 0 | entry: none
 - `external:python:pathlib` | external | External | callers: examples/fixtures/write-nfo-fixtures.py, examples/fixtures/write-nfo-fixtures.py, examples/write_bulk.py, examples/write_bulk.py | callees: none | tests: 0 | entry: none
 - `external:python:xml` | external | External | callers: examples/write_bulk.py | callees: none | tests: 0 | entry: none
-- Showing 20 of 143 nodes. Query `impact --module <path>` or open the HTML hierarchy for the rest.
+- Showing 20 of 145 nodes. Query `impact --module <path>` or open the HTML hierarchy for the rest.
 
 ## Edges
 
@@ -88,7 +88,7 @@ Nodes: 143 | Edges: 477 | Flows: 1
 - `src-tauri/src/lib.rs` -> `src-tauri/src/app_settings.rs` | imports
 - `src-tauri/src/lib.rs` -> `src-tauri/src/cp437.rs` | imports
 - `src-tauri/src/lib.rs` -> `src-tauri/src/document_access.rs` | calls
-- Showing 50 of 477 edges; JSON contains every edge and its evidence.
+- Showing 50 of 483 edges; JSON contains every edge and its evidence.
 
 ## Unknown
 
@@ -111,7 +111,7 @@ Nodes: 143 | Edges: 477 | Flows: 1
 
 ## Architecture changes
 
-- Nodes: +0 / -0; edges: +0 / -0.
+- Nodes: +2 / -0; edges: +6 / -0.
 - Boundary changes: 0; new cycles: 0.
 
 ## Read next
