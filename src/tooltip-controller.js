@@ -2,7 +2,6 @@ import { MOTION_EASE_EXIT, MOTION_EASE_OUT, MOTION_FAST_MS, shouldReduceMotion }
 
 const TOOLTIP_ID = 'app-tooltip';
 const FIRST_HOVER_DELAY = 420;
-const HOVER_GRACE_WINDOW = 600;
 const GRACE_HOVER_DELAY = 40;
 const HIDE_DELAY = MOTION_FAST_MS;
 const SAFE_ZONE_PAD = 10;
@@ -145,7 +144,6 @@ export function createTooltipController({ window, document, hooks = {} }) {
   let contentAnimations = [];
   let contentVersion = 0;
   let motionVersion = 0;
-  let lastHiddenAt = Number.NEGATIVE_INFINITY;
   let lastPointer = { x: Number.NaN, y: Number.NaN };
   let observer = null;
   let started = false;
@@ -224,23 +222,17 @@ export function createTooltipController({ window, document, hooks = {} }) {
     }
   };
 
-  const desiredLeftForWidth = (target, width) => {
-    const anchor = target.getBoundingClientRect();
-    return clamp(
-      anchor.left + (anchor.width - width) / 2,
-      VIEWPORT_GAP,
-      Math.max(VIEWPORT_GAP, window.innerWidth - width - VIEWPORT_GAP),
-    );
-  };
+  const desiredLeftForWidth = (anchor, width) => clamp(
+    anchor.left + (anchor.width - width) / 2,
+    VIEWPORT_GAP,
+    Math.max(VIEWPORT_GAP, window.innerWidth - width - VIEWPORT_GAP),
+  );
 
-  const desiredTopForHeight = (target, height) => {
-    const anchor = target.getBoundingClientRect();
-    return clamp(
-      anchor.top + (anchor.height - height) / 2,
-      VIEWPORT_GAP,
-      Math.max(VIEWPORT_GAP, window.innerHeight - height - VIEWPORT_GAP),
-    );
-  };
+  const desiredTopForHeight = (anchor, height) => clamp(
+    anchor.top + (anchor.height - height) / 2,
+    VIEWPORT_GAP,
+    Math.max(VIEWPORT_GAP, window.innerHeight - height - VIEWPORT_GAP),
+  );
 
   const resolveSide = (target, anchor, rect) => {
     const preferred = preferredTooltipSide(target);
@@ -266,8 +258,7 @@ export function createTooltipController({ window, document, hooks = {} }) {
   };
 
   /** Side-aware fixed coordinates for a measured tooltip size. */
-  const coordsFor = (target, width, height, side) => {
-    const anchor = target.getBoundingClientRect();
+  const coordsFor = (anchor, width, height, side) => {
     if (side === 'left') {
       return {
         left: clamp(
@@ -275,7 +266,7 @@ export function createTooltipController({ window, document, hooks = {} }) {
           VIEWPORT_GAP,
           Math.max(VIEWPORT_GAP, window.innerWidth - width - VIEWPORT_GAP),
         ),
-        top: desiredTopForHeight(target, height),
+        top: desiredTopForHeight(anchor, height),
       };
     }
     if (side === 'right') {
@@ -285,10 +276,10 @@ export function createTooltipController({ window, document, hooks = {} }) {
           VIEWPORT_GAP,
           Math.max(VIEWPORT_GAP, window.innerWidth - width - VIEWPORT_GAP),
         ),
-        top: desiredTopForHeight(target, height),
+        top: desiredTopForHeight(anchor, height),
       };
     }
-    const left = desiredLeftForWidth(target, width);
+    const left = desiredLeftForWidth(anchor, width);
     const desiredTop = side === 'top'
       ? anchor.top - height - TOOLTIP_GAP
       : anchor.bottom + TOOLTIP_GAP;
@@ -302,8 +293,7 @@ export function createTooltipController({ window, document, hooks = {} }) {
     };
   };
 
-  const applyArrowOffset = (target, left, top, width, height, side) => {
-    const anchor = target.getBoundingClientRect();
+  const applyArrowOffset = (anchor, left, top, width, height, side) => {
     if (side === 'left' || side === 'right') {
       tooltip.style.setProperty('--tooltip-arrow-offset', `${Math.round(clamp(
         anchor.top + anchor.height / 2 - top,
@@ -330,11 +320,11 @@ export function createTooltipController({ window, document, hooks = {} }) {
     tooltip.hidden = false;
     const rect = tooltip.getBoundingClientRect();
     const side = resolveSide(target, anchor, rect);
-    const { left, top } = coordsFor(target, rect.width, rect.height, side);
+    const { left, top } = coordsFor(anchor, rect.width, rect.height, side);
 
     tooltip.style.left = `${Math.round(left)}px`;
     tooltip.style.top = `${Math.round(top)}px`;
-    applyArrowOffset(target, left, top, rect.width, rect.height, side);
+    applyArrowOffset(anchor, left, top, rect.width, rect.height, side);
     tooltip.dataset.side = side;
     if (!measureSilently) tooltip.style.visibility = '';
     return tooltip.getBoundingClientRect();
@@ -382,6 +372,7 @@ export function createTooltipController({ window, document, hooks = {} }) {
 
     const nextRect = position(target);
     updateDescription(target, true);
+    observeTarget(target);
     pinShellVisible();
     tooltip.dataset.state = wasOpen ? 'open' : 'opening';
 
@@ -396,9 +387,6 @@ export function createTooltipController({ window, document, hooks = {} }) {
       shellAnimation?.finished?.then(() => {
         if (activeTarget === target && !tooltip.hidden) {
           clearShellInlineMotion();
-          pinShellVisible();
-          tooltip.style.removeProperty('opacity');
-          tooltip.style.removeProperty('transform');
           tooltip.dataset.state = 'open';
         }
       }, () => {});
@@ -473,7 +461,7 @@ export function createTooltipController({ window, document, hooks = {} }) {
     const measured = tooltip.getBoundingClientRect();
     const endWidth = measured.width;
     const endHeight = measured.height;
-    const endCoords = coordsFor(activeTarget, endWidth, endHeight, side);
+    const endCoords = coordsFor(activeTarget.getBoundingClientRect(), endWidth, endHeight, side);
     tooltip.style.width = `${Math.round(startWidth)}px`;
     tooltip.style.left = `${Math.round(startLeft)}px`;
     tooltip.style.top = `${Math.round(startTop)}px`;
@@ -532,6 +520,7 @@ export function createTooltipController({ window, document, hooks = {} }) {
 
   const finishHide = (version, { recoverHover = false } = {}) => {
     if (version !== motionVersion || disposed) return;
+    observer?.disconnect();
     if (activeTarget) updateDescription(activeTarget, false);
     activeTarget = null;
     pendingTarget = null;
@@ -541,7 +530,6 @@ export function createTooltipController({ window, document, hooks = {} }) {
     settleContent();
     tooltip.hidden = true;
     tooltip.dataset.state = 'closed';
-    lastHiddenAt = Date.now();
     clearShellInlineMotion();
 
     // Soft-hide only: if the pointer is still over a host, recover with full delay.
@@ -655,10 +643,21 @@ export function createTooltipController({ window, document, hooks = {} }) {
     element.removeAttribute('title');
   };
 
-  const migrateTree = (node) => {
-    if (node?.nodeType !== 1) return;
-    migrateTitle(node);
-    node.querySelectorAll?.('[title]').forEach(migrateTitle);
+  const migrateAncestors = (node) => {
+    let current = node?.nodeType === 1 ? node : node?.parentElement;
+    while (current && current !== document) {
+      migrateTitle(current);
+      current = current.parentElement;
+    }
+  };
+
+  const observeTarget = (target) => {
+    observer?.disconnect();
+    if (!observer || !target) return;
+    observer.observe(target, {
+      attributes: true,
+      attributeFilter: ['title', 'data-tooltip', 'data-tooltip-shortcut', 'aria-checked', 'class'],
+    });
   };
 
   let mutationFrame = null;
@@ -674,7 +673,6 @@ export function createTooltipController({ window, document, hooks = {} }) {
     let shouldRefresh = false;
     let shouldReposition = false;
     records.forEach((record) => {
-      if (record.type === 'childList') record.addedNodes.forEach(migrateTree);
       if (record.type === 'attributes' && record.attributeName === 'title') migrateTitle(record.target);
       if (
         record.type === 'attributes'
@@ -718,6 +716,7 @@ export function createTooltipController({ window, document, hooks = {} }) {
   const onPointerOver = (event) => {
     trackPointer(event);
     inputModality = 'pointer';
+    migrateAncestors(event.target);
     const target = tooltipTarget(event.target);
     if (!target || target.contains(event.relatedTarget)) return;
     scheduleShow(target);
@@ -726,6 +725,7 @@ export function createTooltipController({ window, document, hooks = {} }) {
     trackPointer(event);
     const target = tooltipTarget(event.target);
     if (!target || target.contains(event.relatedTarget)) return;
+    migrateAncestors(event.relatedTarget);
     const nextTarget = tooltipTarget(event.relatedTarget);
     if (nextTarget) {
       scheduleShow(nextTarget);
@@ -749,6 +749,7 @@ export function createTooltipController({ window, document, hooks = {} }) {
     }
   };
   const onFocusIn = (event) => {
+    migrateAncestors(event.target);
     // Keyboard focus: show promptly. Pointer focus: keep hover delay (avoid click flash).
     scheduleShow(tooltipTarget(event.target), { immediate: inputModality === 'keyboard' });
   };
@@ -768,11 +769,11 @@ export function createTooltipController({ window, document, hooks = {} }) {
     }
     if (event.key === 'Escape' && (!tooltip.hidden || pendingTarget)) hide({ immediate: true });
   };
-  const onPointerDownCapture = (event) => {
-    inputModality = 'pointer';
-    trackPointer(event);
-  };
   const onDismiss = (event) => {
+    if (event?.type === 'pointerdown') {
+      inputModality = 'pointer';
+      trackPointer(event);
+    }
     const eventTarget = event?.target?.nodeType ? event.target : null;
     const host = eventTarget ? tooltipTarget(eventTarget) : null;
     if (
@@ -802,19 +803,12 @@ export function createTooltipController({ window, document, hooks = {} }) {
     document.body.append(tooltip);
     document.querySelectorAll('[title]').forEach(migrateTitle);
     observer = new window.MutationObserver(onMutations);
-    observer.observe(document.documentElement, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['title', 'data-tooltip', 'data-tooltip-shortcut', 'aria-checked', 'class'],
-    });
     document.addEventListener('pointerover', onPointerOver);
     document.addEventListener('pointerout', onPointerOut);
     document.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('pointerdown', onPointerDownCapture, true);
     document.addEventListener('pointerdown', onDismiss, true);
     document.addEventListener('contextmenu', onDismiss, true);
     document.addEventListener('scroll', onDismiss, true);
@@ -834,7 +828,6 @@ export function createTooltipController({ window, document, hooks = {} }) {
     document.removeEventListener('focusin', onFocusIn);
     document.removeEventListener('focusout', onFocusOut);
     document.removeEventListener('keydown', onKeyDown);
-    document.removeEventListener('pointerdown', onPointerDownCapture, true);
     document.removeEventListener('pointerdown', onDismiss, true);
     document.removeEventListener('contextmenu', onDismiss, true);
     document.removeEventListener('scroll', onDismiss, true);

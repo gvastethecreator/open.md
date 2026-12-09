@@ -168,6 +168,7 @@ export function createDocumentSaveCoordinator({
           path: task.path,
           document: savedDocument,
           checkbox: task.checkbox,
+          sourceLine: task.sourceLine,
           checked: task.requestedChecked,
         });
         hooks.notify?.(task.requestedChecked ? 'Task completed' : 'Task reopened');

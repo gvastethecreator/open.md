@@ -88,6 +88,7 @@ export function createAppLoadingScreen({ window, document } = {}) {
   const fps = Number.isFinite(fpsValue) && fpsValue > 0 ? fpsValue : DEFAULT_FPS;
 
   let fallbackTimer = null;
+  let revealTimer = null;
   let reducedMotion = prefersReducedMotion(window);
   let disposed = false;
   let completeStarted = false;
@@ -121,6 +122,10 @@ export function createAppLoadingScreen({ window, document } = {}) {
   const finish = () => {
     if (disposed) return;
     stopMotion();
+    if (revealTimer !== null) {
+      window.clearTimeout(revealTimer);
+      revealTimer = null;
+    }
     if (transitionListener) {
       screen.removeEventListener('transitionend', transitionListener);
       transitionListener = null;
@@ -171,6 +176,7 @@ export function createAppLoadingScreen({ window, document } = {}) {
       if (event.target === screen && event.propertyName === 'opacity') finish();
     };
     screen.addEventListener('transitionend', transitionListener);
+    revealTimer = window.setTimeout(finish, 250);
   };
 
   const fail = (message = 'Could not load open.md') => {
@@ -187,6 +193,10 @@ export function createAppLoadingScreen({ window, document } = {}) {
     if (disposed) return;
     disposed = true;
     stopMotion();
+    if (revealTimer !== null) {
+      window.clearTimeout(revealTimer);
+      revealTimer = null;
+    }
     if (transitionListener) screen.removeEventListener('transitionend', transitionListener);
     screen.hidden = true;
     screen.setAttribute('aria-hidden', 'true');

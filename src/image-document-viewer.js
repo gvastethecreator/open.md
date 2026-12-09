@@ -61,6 +61,19 @@ export function createImageDocumentViewer({
     onScaleChange?.(scale, fitScale);
   };
 
+  const clampTranslation = ({ width, height } = viewportSize()) => {
+    if (!naturalWidth || !naturalHeight) return;
+    const minVisible = 48;
+    const scaledWidth = naturalWidth * scale;
+    const scaledHeight = naturalHeight * scale;
+    const minX = Math.min(minVisible - scaledWidth, (width - scaledWidth) / 2);
+    const maxX = Math.max(width - minVisible, (width - scaledWidth) / 2);
+    const minY = Math.min(minVisible - scaledHeight, (height - scaledHeight) / 2);
+    const maxY = Math.max(height - minVisible, (height - scaledHeight) / 2);
+    translateX = clamp(translateX, minX, maxX);
+    translateY = clamp(translateY, minY, maxY);
+  };
+
   const applyTransform = ({ animate = false } = {}) => {
     if (!motionEnabled() || !animate) {
       img.style.transition = 'none';
@@ -114,6 +127,7 @@ export function createImageDocumentViewer({
     scale = clamped;
     translateX = localX - imageX * scale;
     translateY = localY - imageY * scale;
+    clampTranslation({ width: Math.max(1, rect.width), height: Math.max(1, rect.height) });
     applyTransform({ animate });
     publishScale();
   };
@@ -125,12 +139,15 @@ export function createImageDocumentViewer({
     // Continuous wheel: snap transforms; short ease only after a pause if motion allowed.
     if (wheelBurstTimer != null) window.clearTimeout(wheelBurstTimer);
     img.style.transition = 'none';
-    const factor = Math.exp(-event.deltaY * ZOOM_SENSITIVITY);
+    let deltaY = event.deltaY;
+    if (event.deltaMode === 1) deltaY *= 32;
+    else if (event.deltaMode === 2) deltaY *= Math.max(viewportSize().height, 100);
+    const factor = Math.exp(-deltaY * ZOOM_SENSITIVITY);
     zoomAt(event.clientX, event.clientY, scale * factor, { animate: false });
     if (motionEnabled()) {
       wheelBurstTimer = window.setTimeout(() => {
         wheelBurstTimer = null;
-        if (!disposed) img.style.transition = ZOOM_TRANSITION;
+        if (!disposed && !dragging) img.style.transition = ZOOM_TRANSITION;
       }, 80);
     }
   };
@@ -154,6 +171,7 @@ export function createImageDocumentViewer({
     lastPointerY = event.clientY;
     translateX += dx;
     translateY += dy;
+    clampTranslation();
     applyTransform({ animate: false });
   };
 
@@ -245,8 +263,8 @@ export function createImageDocumentViewer({
     },
     setScale: (nextScale, options = {}) => {
       if (disposed || !ready) return;
-      const { width, height } = viewportSize();
-      zoomAt(width / 2 + root.getBoundingClientRect().left, height / 2 + root.getBoundingClientRect().top, nextScale, {
+      const rect = root.getBoundingClientRect();
+      zoomAt(rect.left + Math.max(1, rect.width) / 2, rect.top + Math.max(1, rect.height) / 2, nextScale, {
         animate: Boolean(options.animate),
       });
     },

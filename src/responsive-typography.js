@@ -67,7 +67,7 @@ function resetElement(element) {
   delete element.dataset.pretextLines;
 }
 
-function measureElement(window, element, { layout, prepare }) {
+function measureElement(window, element, { layout, prepare }, narrow) {
   const text = element.textContent?.trim();
   const width = element.clientWidth;
   if (!text || width <= 0 || element.closest('.minimap-document')) return null;
@@ -80,7 +80,6 @@ function measureElement(window, element, { layout, prepare }) {
   const headingOne = element.matches(
     'h1, .classic-line--heading1',
   );
-  const narrow = window.matchMedia?.('(max-width: 460px)').matches;
   const maxLines = headingOne && narrow ? 3 : 2;
   const minSize = Math.max(headingOne ? 20 : 16, baseSize * (headingOne ? 0.76 : 0.84));
   const lineHeightRatio = lineHeight / baseSize;
@@ -108,6 +107,18 @@ export function createResponsiveTypography({ window, root = window.document, onD
   let available = typeof Intl?.Segmenter === 'function';
   let pretext = null;
   let pretextPromise = null;
+  const preparedCache = new Map();
+
+  const cachedPrepare = (text, font, options) => {
+    const key = `${font}\0${options.whiteSpace}\0${options.wordBreak}\0${options.letterSpacing ?? ''}\0${text}`;
+    if (preparedCache.has(key)) return preparedCache.get(key);
+    const prepared = pretext.prepare(text, font, options);
+    if (preparedCache.size >= 200) {
+      preparedCache.delete(preparedCache.keys().next().value);
+    }
+    preparedCache.set(key, prepared);
+    return prepared;
+  };
 
   const loadPretext = () => {
     if (pretext || pretextPromise || !available) return pretextPromise;
@@ -165,16 +176,23 @@ export function createResponsiveTypography({ window, root = window.document, onD
 
   const refresh = (dirty) => {
     if (disposed || !available) return false;
+    const elements = (dirty instanceof Set
+      ? [...dirty].filter((element) => element.isConnected && element.matches(FIT_SELECTORS))
+      : [...fitHeadings()]);
+    if (elements.length === 0) return true;
     if (!pretext) {
       void loadPretext();
       return false;
     }
     try {
-      const elements = (dirty instanceof Set
-        ? [...dirty].filter((element) => element.isConnected && element.matches(FIT_SELECTORS))
-        : [...fitHeadings()]);
       elements.forEach(resetElement);
-      const measurements = elements.map((element) => measureElement(window, element, pretext));
+      const narrow = Boolean(window.matchMedia?.('(max-width: 460px)').matches);
+      const measurements = elements.map((element) => measureElement(
+        window,
+        element,
+        { layout: pretext.layout, prepare: cachedPrepare },
+        narrow,
+      ));
       elements.forEach((element, index) => {
         const result = measurements[index];
         if (!result) return;

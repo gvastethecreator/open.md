@@ -71,11 +71,17 @@ pub(crate) fn open_document(file_path: &Path) -> Result<DocumentPayload, String>
         ));
     }
 
-    let bytes = fs::read(&canonical_path).map_err(user_friendly_read_error)?;
-    let (content, source_encoding) = decode_text_document(&bytes, resolved.format)?;
+    let bytes = read_bounded(&canonical_path, MAX_RENDERABLE_FILE_SIZE_BYTES, |size| {
+        format!(
+            "The file is too large for an instant view ({}). Current limit: {}.",
+            file_size_label(size),
+            file_size_label(MAX_RENDERABLE_FILE_SIZE_BYTES)
+        )
+    })?;
+    let (content, source_encoding) = decode_text_document(bytes, resolved.format)?;
 
     Ok(build_document_payload(
-        &content,
+        content,
         resolved.kind == "markdown",
         resolved.kind,
         resolved.format,
@@ -124,6 +130,7 @@ pub(crate) fn save_bytes(file_path: &Path, bytes: &[u8]) -> Result<(), String> {
             .write_all(bytes)
             .and_then(|_| temporary.sync_all())
             .map_err(user_friendly_write_error)?;
+        drop(temporary);
         fs::rename(&temporary_path, &destination).map_err(user_friendly_write_error)?;
         Ok(())
     })();
@@ -150,7 +157,7 @@ pub(crate) fn save_document(
         return Err("Unsupported file format. Save a Markdown or text file instead.".to_string());
     }
     if is_nfo_path(&canonical_path) {
-        let existing = fs::read(&canonical_path).map_err(user_friendly_write_error)?;
+        let existing = read_file_header(&canonical_path, HEADER_SNIFF_BYTES)?;
         if !looks_like_nfo_xml(&existing) {
             return Err("This NFO file cannot be edited.".to_string());
         }
@@ -185,11 +192,7 @@ pub(crate) fn save_document(
             .write_all(content.as_bytes())
             .and_then(|_| temporary.sync_all())
             .map_err(user_friendly_write_error)?;
-
-        if let Ok(metadata) = fs::metadata(&canonical_path) {
-            fs::set_permissions(&temporary_path, metadata.permissions())
-                .map_err(user_friendly_write_error)?;
-        }
+        drop(temporary);
 
         let _save_guard = DOCUMENT_SAVE_LOCK.lock().map_err(|_| {
             "The document could not be saved. Restart open.md and try again.".to_string()
@@ -207,12 +210,16 @@ pub(crate) fn save_document(
                 return Err("The file changed on disk. Your draft is kept. Close and reopen the file to reload, or Save again to confirm overwrite.".to_string());
             }
         }
+        if let Ok(metadata) = fs::metadata(&canonical_path) {
+            fs::set_permissions(&temporary_path, metadata.permissions())
+                .map_err(user_friendly_write_error)?;
+        }
         fs::rename(&temporary_path, &canonical_path).map_err(user_friendly_write_error)?;
         Ok(())
     })();
 
     if result.is_err() {
-        let _ = fs::remove_file(&temporary_path);
+        remove_temp_file(&temporary_path);
     }
     result?;
 
@@ -226,7 +233,7 @@ pub(crate) fn save_document(
         "text"
     };
     Ok(SaveDocumentResult::Document(build_document_payload(
-        content,
+        content.to_string(),
         kind == "markdown",
         kind,
         format,
@@ -306,14 +313,30 @@ pub(crate) fn read_document_image(
         ));
     }
 
-    fs::read(image_path).map_err(user_friendly_read_error)
+    read_bounded(&image_path, MAX_LOCAL_IMAGE_SIZE_BYTES, |size| {
+        format!(
+            "The local image is too large ({}). Current limit: {}.",
+            file_size_label(size),
+            file_size_label(MAX_LOCAL_IMAGE_SIZE_BYTES)
+        )
+    })
 }
 
 fn document_extension(file_path: &Path) -> Option<String> {
-    file_path
+    if let Some(extension) = file_path
         .extension()
         .and_then(|extension| extension.to_str())
-        .map(|extension| extension.to_ascii_lowercase())
+    {
+        return Some(extension.to_ascii_lowercase());
+    }
+    if file_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case(".env"))
+    {
+        return Some("env".to_string());
+    }
+    None
 }
 
 /// Product-surface Markdown: rich render and primary associations.
@@ -431,15 +454,60 @@ pub(crate) fn read_standalone_image(file_path: &Path) -> Result<Vec<u8>, String>
         ));
     }
 
-    fs::read(&canonical_path).map_err(user_friendly_read_error)
+    read_bounded(&canonical_path, MAX_LOCAL_IMAGE_SIZE_BYTES, |size| {
+        format!(
+            "The image is too large for an instant view ({}). Current limit: {}.",
+            file_size_label(size),
+            file_size_label(MAX_LOCAL_IMAGE_SIZE_BYTES)
+        )
+    })
+}
+
+fn read_bounded(
+    path: &Path,
+    max_bytes: u64,
+    too_large: impl FnOnce(u64) -> String,
+) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let file = fs::File::open(path).map_err(user_friendly_read_error)?;
+    let mut bytes = Vec::new();
+    file.take(max_bytes.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(user_friendly_read_error)?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(too_large(bytes.len() as u64));
+    }
+    Ok(bytes)
+}
+
+fn remove_temp_file(path: &Path) {
+    if fs::remove_file(path).is_err() {
+        if let Ok(metadata) = fs::metadata(path) {
+            let mut permissions = metadata.permissions();
+            if permissions.readonly() {
+                #[allow(clippy::permissions_set_readonly_false)]
+                permissions.set_readonly(false);
+                let _ = fs::set_permissions(path, permissions);
+            }
+        }
+        let _ = fs::remove_file(path);
+    }
 }
 
 fn read_file_header(path: &Path, max_len: usize) -> Result<Vec<u8>, String> {
-    use std::io::Read;
+    use std::io::{ErrorKind, Read};
     let mut file = fs::File::open(path).map_err(user_friendly_read_error)?;
     let mut buffer = vec![0u8; max_len];
-    let read = file.read(&mut buffer).map_err(user_friendly_read_error)?;
-    buffer.truncate(read);
+    let mut total = 0usize;
+    while total < max_len {
+        match file.read(&mut buffer[total..]) {
+            Ok(0) => break,
+            Ok(read) => total += read,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(user_friendly_read_error(error)),
+        }
+    }
+    buffer.truncate(total);
     Ok(buffer)
 }
 
@@ -459,8 +527,24 @@ fn detect_image_format_from_magic(bytes: &[u8]) -> Option<&'static str> {
     if bytes.len() >= 2 && bytes[0] == b'B' && bytes[1] == b'M' {
         return Some("bmp");
     }
-    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" && &bytes[8..12] == b"avif" {
-        return Some("avif");
+    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+        let major = &bytes[8..12];
+        if major == b"avif" || major == b"avis" {
+            return Some("avif");
+        }
+        if major == b"mif1" || major == b"msf1" {
+            let box_size = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+            let limit = if box_size >= 16 {
+                box_size.min(bytes.len())
+            } else {
+                bytes.len()
+            };
+            for brand in bytes.get(16..limit).unwrap_or(&[]).chunks_exact(4) {
+                if brand == b"avif" || brand == b"avis" {
+                    return Some("avif");
+                }
+            }
+        }
     }
     None
 }
@@ -558,10 +642,10 @@ pub(crate) fn looks_like_nfo_xml(bytes: &[u8]) -> bool {
     })
 }
 
-fn decode_text_document(bytes: &[u8], format: &str) -> Result<(String, &'static str), String> {
-    match String::from_utf8(bytes.to_vec()) {
+fn decode_text_document(bytes: Vec<u8>, format: &str) -> Result<(String, &'static str), String> {
+    match String::from_utf8(bytes) {
         Ok(content) => Ok((content, "utf-8")),
-        Err(_) if format == "nfo" => Ok((crate::cp437::decode(bytes), "cp437")),
+        Err(error) if format == "nfo" => Ok((crate::cp437::decode(error.as_bytes()), "cp437")),
         Err(_) => Err("The file is not in UTF-8 and cannot be rendered correctly.".to_string()),
     }
 }
@@ -659,10 +743,20 @@ fn safe_relative_image_path(source: &str) -> Result<PathBuf, String> {
     let normalized = decoded.replace('\\', "/");
     let path = Path::new(&normalized);
 
+    let has_disallowed_colon = if cfg!(windows) {
+        normalized.contains(':')
+    } else {
+        normalized.contains("://")
+            || normalized
+                .split('/')
+                .next()
+                .is_some_and(|segment| segment.contains(':'))
+    };
+
     if normalized.is_empty()
         || normalized.starts_with("//")
         || normalized.contains("://")
-        || normalized.contains(':')
+        || has_disallowed_colon
         || path.is_absolute()
         || path.components().any(|component| {
             matches!(
@@ -725,7 +819,7 @@ fn user_friendly_write_error(error: std::io::Error) -> String {
 }
 
 fn build_document_payload(
-    content: &str,
+    content: String,
     is_markdown: bool,
     kind: &'static str,
     format: &'static str,
@@ -737,21 +831,29 @@ fn build_document_payload(
     } else {
         (word_count + READING_WORDS_PER_MINUTE - 1) / READING_WORDS_PER_MINUTE
     };
+    let character_count = content.chars().count();
 
-    let html = if is_markdown {
-        render_markdown(content)
-    } else {
-        format!(
-            "<span class=\"source-line-anchor\" data-source-line=\"1\" aria-hidden=\"true\"></span><pre data-plain-text=\"true\" data-full-document-highlight=\"true\" data-format=\"{format}\"><code>{}</code></pre>",
-            html_escape::encode_text(content)
+    let (html, line_count) = if is_markdown {
+        let line_starts = source_line_starts(&content);
+        let line_count = line_starts.len();
+        (
+            render_markdown_with_lines(&content, &line_starts),
+            line_count,
         )
+    } else {
+        let line_count = content.bytes().filter(|byte| *byte == b'\n').count() + 1;
+        let html = format!(
+            "<span class=\"source-line-anchor\" data-source-line=\"1\" aria-hidden=\"true\"></span><pre data-plain-text=\"true\" data-full-document-highlight=\"true\" data-format=\"{format}\"><code>{}</code></pre>",
+            html_escape::encode_text(&content)
+        );
+        (html, line_count)
     };
 
     DocumentPayload {
         html,
-        source: content.to_string(),
-        line_count: content.bytes().filter(|byte| *byte == b'\n').count() + 1,
-        character_count: content.chars().count(),
+        source: content,
+        line_count,
+        character_count,
         word_count,
         reading_time_minutes,
         kind: Some(kind),
@@ -796,7 +898,13 @@ fn tag_has_source_line(tag: &Tag<'_>) -> bool {
     )
 }
 
+#[cfg(test)]
 fn render_markdown(content: &str) -> String {
+    let line_starts = source_line_starts(content);
+    render_markdown_with_lines(content, &line_starts)
+}
+
+fn render_markdown_with_lines(content: &str, line_starts: &[usize]) -> String {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_FOOTNOTES);
@@ -806,59 +914,67 @@ fn render_markdown(content: &str) -> String {
     let mut in_code_block = false;
     let mut code_block_lang = String::new();
     let mut code_block_content = String::new();
-    let line_starts = source_line_starts(content);
     let mut depth = 0usize;
 
     let parser = Parser::new_ext(content, options)
         .into_offset_iter()
         .flat_map(|(event, source_range)| {
-            let mut output = Vec::with_capacity(3);
+            let mut output: [Option<Event<'_>>; 3] = [None, None, None];
+            let mut count = 0usize;
 
             match &event {
                 Event::Start(_) => {
                     if depth == 0 {
-                        output.push(Event::Html(READ_BLOCK_MARK.into()));
+                        output[count] = Some(Event::Html(READ_BLOCK_MARK.into()));
+                        count += 1;
                     }
                     depth += 1;
                 }
                 Event::End(_) => depth = depth.saturating_sub(1),
-                _ if depth == 0 => output.push(Event::Html(READ_BLOCK_MARK.into())),
+                _ if depth == 0 => {
+                    output[count] = Some(Event::Html(READ_BLOCK_MARK.into()));
+                    count += 1;
+                }
                 _ => {}
             }
 
             if matches!(&event, Event::Start(tag) if tag_has_source_line(tag)) {
-                let source_line = source_line_for_offset(&line_starts, source_range.start);
-                output.push(Event::Html(
+                let source_line = source_line_for_offset(line_starts, source_range.start);
+                output[count] = Some(Event::Html(
                     format!(
                         "<span class=\"source-line-anchor\" data-source-line=\"{source_line}\" aria-hidden=\"true\"></span>"
                     )
                     .into(),
                 ));
+                count += 1;
             }
 
             match event {
                 Event::Html(raw_html) | Event::InlineHtml(raw_html) => {
-                    output.push(Event::Text(raw_html));
+                    output[count] = Some(Event::Text(raw_html));
                 }
                 Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(ref lang))) => {
                     in_code_block = true;
-                    code_block_lang = lang.to_string();
+                    code_block_lang.clear();
+                    if let Some(token) = lang.split_whitespace().next() {
+                        code_block_lang.push_str(token);
+                    }
                     code_block_content.clear();
                 }
                 Event::Start(Tag::CodeBlock(CodeBlockKind::Indented)) => {
                     in_code_block = true;
-                    code_block_lang = String::new();
+                    code_block_lang.clear();
                     code_block_content.clear();
                 }
                 Event::End(TagEnd::CodeBlock) => {
                     in_code_block = false;
 
-                    if code_block_lang == "mermaid" {
+                    if code_block_lang.eq_ignore_ascii_case("mermaid") {
                         let html = format!(
                             "<div class=\"mermaid\">{}</div>",
                             html_escape::encode_text(&code_block_content)
                         );
-                        output.push(Event::Html(html.into()));
+                        output[count] = Some(Event::Html(html.into()));
                     } else {
                         let language_class = if code_block_lang.is_empty() {
                             String::new()
@@ -872,16 +988,16 @@ fn render_markdown(content: &str) -> String {
                             "<pre><code{language_class}>{}</code></pre>",
                             html_escape::encode_text(&code_block_content)
                         );
-                        output.push(Event::Html(html.into()));
+                        output[count] = Some(Event::Html(html.into()));
                     }
                 }
                 Event::Text(ref text) if in_code_block => {
                     code_block_content.push_str(text);
                 }
                 Event::TaskListMarker(checked) => {
-                    let source_line = source_line_for_offset(&line_starts, source_range.start);
+                    let source_line = source_line_for_offset(line_starts, source_range.start);
                     let checked_attribute = if checked { " checked" } else { "" };
-                    output.push(Event::Html(
+                    output[count] = Some(Event::Html(
                         format!(
                             "<input type=\"checkbox\" data-source-line=\"{source_line}\" aria-label=\"{}\"{checked_attribute}>",
                             if checked {
@@ -893,13 +1009,15 @@ fn render_markdown(content: &str) -> String {
                         .into(),
                     ));
                 }
-                _ => output.push(event),
+                _ => {
+                    output[count] = Some(event);
+                }
             }
 
-            output
+            output.into_iter().flatten()
         });
 
-    let mut html_output = String::new();
+    let mut html_output = String::with_capacity(content.len().saturating_mul(2));
     html::push_html(&mut html_output, parser);
     html_output
 }
@@ -1259,8 +1377,13 @@ mod tests {
 
     #[test]
     fn document_payload_serializes_the_frontend_contract() {
-        let payload =
-            build_document_payload("# Title\nBody", true, "markdown", "markdown", "utf-8");
+        let payload = build_document_payload(
+            "# Title\nBody".to_string(),
+            true,
+            "markdown",
+            "markdown",
+            "utf-8",
+        );
         let serialized = serde_json::to_value(payload).expect("payload should serialize");
 
         assert_eq!(serialized["source"], "# Title\nBody");
@@ -1272,10 +1395,47 @@ mod tests {
     }
 
     #[test]
-    fn detects_png_magic_bytes() {
+    fn detects_png_and_avif_magic_bytes() {
         let png = sample_png();
         assert_eq!(detect_image_format_from_magic(&png), Some("png"));
+        assert_eq!(
+            detect_image_format_from_magic(b"\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00miafavis"),
+            Some("avif")
+        );
         assert_eq!(detect_image_format_from_magic(b"nope"), None);
+    }
+
+    #[test]
+    fn recognizes_env_dotfiles_and_fenced_code_info_tokens() {
+        assert!(is_supported_document(Path::new(".env")));
+        assert!(is_plain_text_document(Path::new(".ENV")));
+
+        let mermaid = render_markdown("``` mermaid theme=\"dark\"\ngraph TD\n```");
+        assert!(mermaid.contains("<div class=\"mermaid\">"));
+
+        let fenced = render_markdown("```js title=\"x\"\nconst x = 1;\n```");
+        assert!(fenced.contains("<pre><code class=\"language-js\">"));
+        assert!(!fenced.contains("title="));
+    }
+
+    #[test]
+    fn read_only_save_failure_leaves_no_temporary_file() {
+        let fixture = FixtureDirectory::new("readonly-save");
+        let path = fixture.path().join("locked.md");
+        fs::write(&path, "# Locked").unwrap();
+        let mut perms = fs::metadata(&path).unwrap().permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(&path, perms).unwrap();
+
+        let err = save_document(&path, "# Updated", "# Locked", false, false).unwrap_err();
+        assert!(!err.is_empty());
+
+        let mut cleanup_perms = fs::metadata(&path).unwrap().permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        cleanup_perms.set_readonly(false);
+        fs::set_permissions(&path, cleanup_perms).unwrap();
+
+        assert_eq!(fixture.path().read_dir().unwrap().count(), 1);
     }
 
     #[test]

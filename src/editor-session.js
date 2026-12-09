@@ -38,6 +38,7 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
   let mode = 'read';
   let saveState = 'idle';
   let saveError = '';
+  let savingInFlight = false;
   let classicSurface = null;
   let jsonPropertyEditor = null;
   let editPresentation = 'rendered';
@@ -47,7 +48,10 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
   const isSourceSelected = () => editPresentation === 'source';
   const isSourcePresentation = () => mode === 'edit' && isSourceSelected();
   const isMarkdown = () => activeDocument?.markdown !== false && !isSourceSelected();
-  const wantsJsonProps = () => !isSourceSelected() && activeDocument?.presentation === 'json-props';
+  const wantsJsonProps = () => (
+    !isSourceSelected()
+    && (activeDocument?.presentation === 'json-props' || activeDocument?.basePresentation === 'json-props')
+  );
   const isJsonProps = () => mode === 'edit' && wantsJsonProps() && Boolean(jsonPropertyEditor);
   const isClassic = () => mode === 'edit' && !isJsonProps();
   const flushJsonProps = () => {
@@ -149,7 +153,6 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
   function applyPresentationChrome() {
     const jsonMode = isJsonProps();
     root.classList.toggle('is-source-presentation', isSourcePresentation());
-    root.classList.remove('is-block-presentation');
     root.classList.toggle('is-classic-presentation', isClassic());
     root.classList.toggle('is-json-props-presentation', jsonMode);
     if (mode === 'edit' && jsonMode) {
@@ -190,7 +193,7 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
   const mountJsonProperties = (initialSource) => {
     const parsed = parseJsonPropertyModel(initialSource);
     if (!parsed.ok) return parsed;
-    activeDocument = { ...activeDocument, presentation: 'json-props' };
+    activeDocument = { ...activeDocument, presentation: 'json-props', basePresentation: 'json-props' };
     jsonPropertyEditor = createJsonPropertyEditor({
       window,
       root: canvas,
@@ -260,7 +263,12 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
     }
 
     if (wantsJsonProps() && !useJsonProps) {
-      activeDocument = { ...activeDocument, presentation: 'default', markdown: false };
+      activeDocument = {
+        ...activeDocument,
+        presentation: 'default',
+        basePresentation: activeDocument.basePresentation || 'json-props',
+        markdown: false,
+      };
     }
 
     render();
@@ -275,7 +283,8 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
 
   const exit = ({ force = false } = {}) => {
     if (mode !== 'edit') return true;
-    flushJsonProps();
+    const flushed = flushJsonProps();
+    if (!force && reportJsonFlushFailure(flushed)) return false;
     if (dirty() && !force) return false;
     if (force && activeDocument?.path) drafts.delete(activeDocument.path);
     if (classicSurface?.isMounted?.()) classicSurface.unmount();
@@ -307,21 +316,27 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
       notify();
       return true;
     }
+    const preserveLine = classicSurface?.activeLine?.() ?? 0;
+    const preserveCaret = classicSurface?.lastCaret?.() ?? 0;
     if (isJsonProps()) {
       if (!preparePresentationChange()) return false;
     } else if (classicSurface?.isMounted?.()) {
       classicSurface.commitFromDom?.();
     }
-    const committedSource = source();
     editPresentation = nextEditPresentation;
     disposeJsonPropertyEditor();
-    documentModel.load(committedSource, {
-      markdown: Boolean(activeDocument?.markdown) && !isSourceSelected(),
-    });
-    if (!isSourceSelected() && activeDocument?.presentation === 'json-props') {
+    documentModel.breakCoalescing?.();
+    const allowMarkdown = activeDocument?.baseMarkdown ?? activeDocument?.markdown;
+    documentModel.setMarkdown?.(Boolean(allowMarkdown) && !isSourceSelected());
+    if (!isSourceSelected() && (activeDocument?.presentation === 'json-props' || activeDocument?.basePresentation === 'json-props')) {
       const result = mountJsonProperties(source());
       if (result.ok) return true;
-      activeDocument = { ...activeDocument, presentation: 'default', markdown: false };
+      activeDocument = {
+        ...activeDocument,
+        presentation: 'default',
+        basePresentation: activeDocument.basePresentation || 'json-props',
+        markdown: false,
+      };
       const unavailableMessage = result.reason === 'invalid'
         ? 'Invalid JSON — editing as plain text'
         : result.reason === 'unsafe' ? JSON_UNSAFE_MESSAGE : 'Large JSON — editing as plain text';
@@ -334,13 +349,19 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
           && activeDocument?.path === fallbackPath
         ) hooks.onUnavailable?.(unavailableMessage);
       }, 0);
+    } else if (activeDocument) {
+      activeDocument = {
+        ...activeDocument,
+        markdown: Boolean(allowMarkdown),
+      };
     }
     render();
     updateContextChrome();
     notify();
     if (isClassic()) {
       queueMicrotask(() => {
-        classicSurface?.render?.({ source: source(), focusLine: 0, caret: 0 });
+        if (disposed || mode !== 'edit' || !isClassic()) return;
+        classicSurface?.render?.({ source: source(), focusLine: preserveLine, caret: preserveCaret });
         canvas.focus({ preventScroll: true });
       });
     }
@@ -348,7 +369,7 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
   };
 
   const save = async ({ overwrite = false } = {}) => {
-    if (disposed || mode !== 'edit' || !activeDocument || saveState === 'saving') {
+    if (disposed || mode !== 'edit' || !activeDocument || savingInFlight) {
       return { status: 'unavailable' };
     }
     if (isJsonProps()) {
@@ -364,6 +385,7 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
     const savingPath = savingDocument.path;
     const nextSource = source();
     if (nextSource === savedSource) return { status: 'unchanged', source: nextSource };
+    savingInFlight = true;
     saveState = 'saving';
     saveError = '';
     notify();
@@ -374,7 +396,7 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
       if (disposed || activeDocument !== savingDocument) return { status: 'stale' };
       savedSource = nextSource;
       drafts.delete(savingPath);
-      saveState = 'saved';
+      saveState = source() === savedSource ? 'saved' : 'idle';
       notify();
       await hooks.onSaved?.({ path: savingPath, source: nextSource, result });
       return { status: 'saved', source: nextSource, result };
@@ -386,6 +408,8 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
       notify();
       hooks.onDiagnostic?.('Could not save the document', error);
       return { status: 'failed', error, conflict: saveError.includes('changed on disk') };
+    } finally {
+      savingInFlight = false;
     }
   };
 
@@ -404,11 +428,14 @@ export function createEditorSession({ window, elements, adapters, hooks = {} }) 
         hooks.onDraftPreserved?.(activeDocument.path);
       }
     }
+    const nextPresentation = presentation === 'json-props' ? 'json-props' : 'default';
     activeDocument = {
       path,
       source: normalizedSource,
       markdown: Boolean(markdown),
-      presentation: presentation === 'json-props' ? 'json-props' : 'default',
+      baseMarkdown: Boolean(markdown),
+      presentation: nextPresentation,
+      basePresentation: nextPresentation,
     };
     updateContextChrome();
     if (sameActiveEditor) {

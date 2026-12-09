@@ -34,26 +34,23 @@ impl OpenRequestQueue {
             id: self.next_id.fetch_add(1, Ordering::SeqCst),
             paths,
         };
-        self.pending.lock().ok()?.push(request.clone());
+        let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        pending.push(request.clone());
         Some(request)
     }
 
     fn list(&self) -> Vec<OpenFileRequest> {
         self.pending
             .lock()
-            .map(|requests| requests.clone())
-            .unwrap_or_default()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     fn acknowledge(&self, id: usize) -> bool {
-        self.pending
-            .lock()
-            .map(|mut requests| {
-                let previous_len = requests.len();
-                requests.retain(|request| request.id != id);
-                previous_len != requests.len()
-            })
-            .unwrap_or(false)
+        let mut requests = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        let previous_len = requests.len();
+        requests.retain(|request| request.id != id);
+        previous_len != requests.len()
     }
 }
 
@@ -66,11 +63,27 @@ where
         .into_iter()
         .map(|label| label.as_ref().to_string())
         .collect();
-    labels.sort_unstable();
-    if let Some(main_index) = labels.iter().position(|label| label == "main") {
-        let main = labels.remove(main_index);
-        labels.insert(0, main);
-    }
+    labels.sort_unstable_by(|left, right| {
+        if left == right {
+            return std::cmp::Ordering::Equal;
+        }
+        if left == "main" {
+            return std::cmp::Ordering::Less;
+        }
+        if right == "main" {
+            return std::cmp::Ordering::Greater;
+        }
+        let left_num = left
+            .strip_prefix("window-")
+            .and_then(|n| n.parse::<usize>().ok());
+        let right_num = right
+            .strip_prefix("window-")
+            .and_then(|n| n.parse::<usize>().ok());
+        match (left_num, right_num) {
+            (Some(a), Some(b)) => a.cmp(&b),
+            _ => left.cmp(right),
+        }
+    });
     labels
 }
 

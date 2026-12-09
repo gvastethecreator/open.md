@@ -49,6 +49,8 @@ export function mountReaderShell({ window, adapters, hooks = {} }) {
     },
     preferences,
     ensureSourceView: () => documentSession.ensureSourceView(),
+    syncSavedDocument: (savedDocument) => documentSession.syncSavedDocument(savedDocument),
+    syncTaskCheckbox: (sourceLine, checked) => documentSession.syncTaskCheckbox(sourceLine, checked),
     hydrateImagePreviews: (root) => documentSession.hydrateImagePreviews(root),
     reload({ quiet = false } = {}) {
       if (disposed) return Promise.resolve({ status: 'disposed' });

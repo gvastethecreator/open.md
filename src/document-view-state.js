@@ -153,6 +153,7 @@ export function createDocumentViewStateController({
     pendingQuietRefreshPath = path;
     setDocumentChrome(path, document);
     publish({ state: 'ready', path, document });
+    hooks.replaceDocument?.({ path, document });
     setEditorDocument(path, document);
     hooks.onSavedDocument?.({ path, document });
     return state;
@@ -185,7 +186,6 @@ export function createDocumentViewStateController({
     handle,
     syncEditorDocument,
     commitDocument,
-    updateDocument,
     applySavedDocument,
     takePendingQuietRefresh,
     requestClose,

@@ -11,45 +11,68 @@ function metricNodes(metrics) {
   return [...(metrics?.querySelectorAll?.('.status-metric') || [])];
 }
 
+let lastJsonSource;
+let lastJsonSummary;
+
 function summarizeJsonSource(source) {
+  const raw = String(source ?? '');
+  if (raw === lastJsonSource) return lastJsonSummary;
+  let summary;
   try {
-    const value = JSON.parse(String(source ?? ''));
+    const value = JSON.parse(raw);
     if (Array.isArray(value)) {
-      return { rootType: 'array', itemCount: value.length, keyCount: null, invalid: false };
-    }
-    if (value && typeof value === 'object') {
-      return {
+      summary = { rootType: 'array', itemCount: value.length, keyCount: null, invalid: false };
+    } else if (value && typeof value === 'object') {
+      summary = {
         rootType: 'object',
         keyCount: Object.keys(value).length,
         itemCount: null,
         invalid: false,
       };
+    } else {
+      summary = { rootType: typeof value, keyCount: 0, itemCount: null, invalid: false };
     }
-    return { rootType: typeof value, keyCount: 0, itemCount: null, invalid: false };
   } catch {
-    return { rootType: null, keyCount: null, itemCount: null, invalid: true };
+    summary = { rootType: null, keyCount: null, itemCount: null, invalid: true };
   }
+  lastJsonSource = raw;
+  lastJsonSummary = summary;
+  return summary;
 }
 
-function summarizeCsvSource(source) {
-  const text = String(source ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  if (!text) return { rowCount: 0, columnCount: 0 };
-  const lines = text.split('\n');
-  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  if (lines.length === 0) return { rowCount: 0, columnCount: 0 };
+let lastCsvSource;
+let lastCsvSummary;
 
-  let columnCount = 0;
-  for (const line of lines.slice(0, 50)) {
-    let columns = 1;
-    let inQuotes = false;
-    for (let index = 0; index < line.length; index += 1) {
-      const character = line[index];
-      if (character === '"') inQuotes = !inQuotes;
-      else if (character === ',' && !inQuotes) columns += 1;
+function summarizeCsvSource(source) {
+  const raw = String(source ?? '');
+  if (raw === lastCsvSource) return lastCsvSummary;
+  const text = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  let summary;
+  if (!text) {
+    summary = { rowCount: 0, columnCount: 0 };
+  } else {
+    const lines = text.split('\n');
+    while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+    if (lines.length === 0) {
+      summary = { rowCount: 0, columnCount: 0 };
+    } else {
+      let columnCount = 0;
+      for (const line of lines.slice(0, 50)) {
+        let columns = 1;
+        let inQuotes = false;
+        for (let index = 0; index < line.length; index += 1) {
+          const character = line[index];
+          if (character === '"') inQuotes = !inQuotes;
+          else if (character === ',' && !inQuotes) columns += 1;
+        }
+        columnCount = Math.max(columnCount, columns);
+      }
+      summary = { rowCount: lines.length, columnCount };
     }
-    columnCount = Math.max(columnCount, columns);
   }
-  return { rowCount: lines.length, columnCount };
+  lastCsvSource = raw;
+  lastCsvSummary = summary;
+  return summary;
 }
 
 export function createStatusPresenter({ window, document, elements = {} }) {

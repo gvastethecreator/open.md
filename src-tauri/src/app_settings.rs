@@ -35,17 +35,23 @@ pub struct SetAllowMultipleInstancesResult {
     pub applied: &'static str,
 }
 
+fn non_empty_absolute_dir(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+}
+
 pub fn config_dir() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     {
-        std::env::var_os("APPDATA").map(|root| PathBuf::from(root).join(APP_CONFIG_DIR))
+        non_empty_absolute_dir("APPDATA").map(|root| root.join(APP_CONFIG_DIR))
     }
 
     #[cfg(target_os = "macos")]
     {
-        std::env::var_os("HOME").map(|home| {
-            PathBuf::from(home)
-                .join("Library")
+        non_empty_absolute_dir("HOME").map(|home| {
+            home.join("Library")
                 .join("Application Support")
                 .join(APP_CONFIG_DIR)
         })
@@ -53,11 +59,10 @@ pub fn config_dir() -> Option<PathBuf> {
 
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
-            return Some(PathBuf::from(xdg).join(APP_CONFIG_DIR));
+        if let Some(xdg) = non_empty_absolute_dir("XDG_CONFIG_HOME") {
+            return Some(xdg.join(APP_CONFIG_DIR));
         }
-        std::env::var_os("HOME")
-            .map(|home| PathBuf::from(home).join(".config").join(APP_CONFIG_DIR))
+        non_empty_absolute_dir("HOME").map(|home| home.join(".config").join(APP_CONFIG_DIR))
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "macos", unix)))]

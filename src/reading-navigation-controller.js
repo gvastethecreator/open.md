@@ -38,6 +38,7 @@ export function createReadingNavigationController({
   let morphLocked = false;
   let morphOrigins = null;
   let lineAnchorCache = null;
+  let gutterGeometryCache = null;
   let dirtyTimer = null;
   let editMinimapView = null;
   let editMinimapClone = null;
@@ -76,10 +77,7 @@ export function createReadingNavigationController({
     if (!elements.documentStage) return [];
     const scrollTop = activeScroller()?.scrollTop || 0;
     if (lineAnchorCache && mode() !== 'edit') {
-      return lineAnchorCache.map((anchor) => ({
-        ...anchor,
-        top: anchor.documentTop - scrollTop,
-      }));
+      return lineAnchorCache;
     }
     const stageTop = elements.documentStage.getBoundingClientRect().top;
     const seenLines = new Set();
@@ -151,16 +149,9 @@ export function createReadingNavigationController({
         seenLines.add(anchor.line);
         return true;
       })
-      .sort((left, right) => left.top - right.top)
-      .map((anchor) => ({
-        ...anchor,
-        documentTop: anchor.top + scrollTop,
-      }));
+      .sort((left, right) => left.top - right.top);
     lineAnchorCache = next;
-    return next.map((anchor) => ({
-      ...anchor,
-      top: anchor.documentTop - scrollTop,
-    }));
+    return next;
   };
 
   const lineTransitionName = (line) => `openmd-ln-${line}`;
@@ -295,16 +286,27 @@ export function createReadingNavigationController({
     if (!elements.lineGutter || !elements.documentStage) return;
     const view = activeView();
     if (!view) return;
+    const currentMode = mode();
+    const digitCount = String(adapters.getDocument?.()?.lineCount || 1).length;
+    if (
+      gutterGeometryCache
+      && gutterGeometryCache.view === view
+      && gutterGeometryCache.mode === currentMode
+      && gutterGeometryCache.digitCount === digitCount
+    ) {
+      return;
+    }
     const viewRect = view.getBoundingClientRect();
     const stageRect = elements.documentStage.getBoundingClientRect();
     const viewStyles = window.getComputedStyle(view);
     const compact = Boolean(window.matchMedia?.('(max-width: 460px)').matches);
-    const digitWidth = String(adapters.getDocument?.()?.lineCount || 1).length * (compact ? 7.5 : 9);
+    const digitWidth = digitCount * (compact ? 7.5 : 9);
     const editorControlLane = Number.parseFloat(viewStyles.getPropertyValue('--editor-control-lane')) || 52;
     const editorLineGap = Number.parseFloat(viewStyles.getPropertyValue('--editor-line-gap')) || 12;
-    elements.lineGutter.style.width = `${Math.max(compact ? 34 : 40, digitWidth + 10)}px`;
+    const width = `${Math.max(compact ? 34 : 40, digitWidth + 10)}px`;
+    elements.lineGutter.style.width = width;
     const gutterRect = elements.lineGutter.getBoundingClientRect();
-    const editMode = mode() === 'edit';
+    const editMode = currentMode === 'edit';
     const gap = editMode ? editorControlLane + editorLineGap : (compact ? 8 : 12);
     const left = getLineGutterLeft({
       viewLeft: viewRect.left,
@@ -316,6 +318,7 @@ export function createReadingNavigationController({
       gap,
     });
     elements.lineGutter.style.left = `${left}px`;
+    gutterGeometryCache = { view, mode: currentMode, digitCount };
   };
 
   const renderLineGuide = () => {
@@ -497,12 +500,12 @@ export function createReadingNavigationController({
       if (element.matches('audio, video')) element.removeAttribute('controls');
     });
     if (idMap.size > 0) {
+      const escapedIds = [...idMap.keys()].map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const refPattern = new RegExp(`#(${escapedIds.join('|')})(?![A-Za-z0-9_-])`, 'g');
       descendants.forEach((element) => {
         [...element.attributes].forEach((attribute) => {
-          let nextValue = attribute.value;
-          idMap.forEach((nextId, previousId) => {
-            nextValue = nextValue.replaceAll(`#${previousId}`, `#${nextId}`);
-          });
+          if (!attribute.value.includes('#')) return;
+          const nextValue = attribute.value.replace(refPattern, (_match, id) => `#${idMap.get(id)}`);
           if (nextValue !== attribute.value) element.setAttribute(attribute.name, nextValue);
         });
       });
@@ -676,7 +679,10 @@ export function createReadingNavigationController({
   const refresh = ({ force = false } = {}) => {
     if (disposed || !adapters.getDocument?.() || !elements.readerPage || adapters.isHelpVisible?.()) return;
     if (morphLocked && !force) return;
-    if (force) lineAnchorCache = null;
+    if (force) {
+      lineAnchorCache = null;
+      gutterGeometryCache = null;
+    }
     const nextProgress = getReadingProgress(
       elements.readerPage.scrollTop,
       elements.readerPage.scrollHeight,
@@ -718,6 +724,7 @@ export function createReadingNavigationController({
     }
     minimapDirty = true;
     lineAnchorCache = null;
+    gutterGeometryCache = null;
     if (queue) queueUpdate();
   };
 
@@ -830,6 +837,8 @@ export function createReadingNavigationController({
 
   const reset = () => {
     clearEditMinimap();
+    lineAnchorCache = null;
+    gutterGeometryCache = null;
     minimapContentDirty = true;
     minimapView = null;
     minimapClone = null;
@@ -840,11 +849,15 @@ export function createReadingNavigationController({
     reportMetrics();
   };
 
+  const onWindowResize = () => {
+    gutterGeometryCache = null;
+    handleScroll();
+  };
+
   const start = () => {
     if (started || disposed) return;
     started = true;
-    window.addEventListener('resize', queueUpdate, { passive: true });
-    window.addEventListener('resize', handleScroll, { passive: true });
+    window.addEventListener('resize', onWindowResize, { passive: true });
     elements.readerPage?.addEventListener('scroll', handleScroll, { passive: true });
     elements.helpStage?.addEventListener('scroll', handleScroll, { passive: true });
     elements.scrollToTop?.addEventListener('click', scrollToTop);
@@ -866,8 +879,7 @@ export function createReadingNavigationController({
     disposed = true;
     clearEditMinimap();
     window.clearTimeout(dirtyTimer);
-    window.removeEventListener('resize', queueUpdate);
-    window.removeEventListener('resize', handleScroll);
+    window.removeEventListener('resize', onWindowResize);
     elements.readerPage?.removeEventListener('scroll', handleScroll);
     elements.helpStage?.removeEventListener('scroll', handleScroll);
     elements.scrollToTop?.removeEventListener('click', scrollToTop);

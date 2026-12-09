@@ -252,7 +252,8 @@ export function classicLinePreviewHtml(line, { markdown = true, kind } = {}) {
   }
   if (block.type === 'todo') {
     const mark = block.checked ? '☑' : '☐';
-    return `<span class="classic-line-todo${block.checked ? ' is-checked' : ''}"><span class="classic-line-check" aria-hidden="true">${mark}</span> ${body || ''}</span>`;
+    const checkedLabel = block.checked ? 'Mark task incomplete' : 'Mark task complete';
+    return `<span class="classic-line-todo${block.checked ? ' is-checked' : ''}"><button type="button" class="classic-line-check" data-todo-check="true" aria-label="${checkedLabel}" aria-pressed="${block.checked ? 'true' : 'false'}">${mark}</button> ${body || ''}</span>`;
   }
   if (block.type === 'quote') {
     return body || '<br>';
@@ -290,13 +291,13 @@ export function inlineMarkdownToHtml(value) {
   });
   output = output.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_match, label, href) => {
     const safeHref = /^(?:https?:|mailto:|#|\.\.?\/)/i.test(href) ? href : '#';
-    return hold(`<a href="${escapeHtml(safeHref)}">${label}</a>`);
+    return hold(`<a href="${safeHref}">${label}</a>`);
   });
   output = output.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
   output = output.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
   output = output.replace(/~~([^~\n]+)~~/g, '<s>$1</s>');
   output = output.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-  output = output.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
+  output = output.replace(/(^|[^\w])_([^_\n]+)_([^\w]|$)/g, '$1<em>$2</em>$3');
   output = output.replace(/\n/g, '<br>');
   output = output.replace(/\u0000(\d+)\u0000/g, (_match, index) => placeholders[Number(index)] || '');
   return output;
@@ -435,7 +436,21 @@ export function createEditorDocumentModel({
       ? { line: Math.max(1, Math.floor(Number(nextCursor.line) || 1)), column: Math.max(1, Math.floor(Number(nextCursor.column) || 1)) }
       : null;
     if (cursor?.line === next?.line && cursor?.column === next?.column) return false;
+    if (cursor && next && cursor.line !== next.line) coalesceOpen = false;
     cursor = next;
+    revision += 1;
+    publish();
+    return true;
+  };
+
+  const breakCoalescing = () => {
+    coalesceOpen = false;
+  };
+
+  const setMarkdown = (nextMarkdown) => {
+    const flag = nextMarkdown !== false;
+    if (markdown === flag) return false;
+    markdown = flag;
     revision += 1;
     publish();
     return true;
@@ -488,6 +503,8 @@ export function createEditorDocumentModel({
     undo,
     redo,
     setCursor,
+    breakCoalescing,
+    setMarkdown,
     dispose,
   });
 }

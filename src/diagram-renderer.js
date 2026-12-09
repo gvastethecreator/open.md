@@ -19,6 +19,7 @@ const READABLE_KINDS = Object.freeze({
 });
 
 const mounts = new Set();
+const mountedByElement = new WeakMap();
 let pelePromise = null;
 
 function loadPele() {
@@ -65,12 +66,24 @@ export async function renderDiagrams(container, { isCurrent = () => true } = {})
     for (let index = 0; index < diagrams.length; index += 1) {
       const diagram = diagrams[index];
       if (!isCurrent() || diagram.isConnected === false) break;
-      const mounted = await mountAsync(diagram, sources[index], MOUNT_OPTIONS);
-      if (!isCurrent()) {
+      let mounted = null;
+      try {
+        mounted = await mountAsync(diagram, sources[index], MOUNT_OPTIONS);
+      } catch {
+        if (!isCurrent()) break;
+        if (diagram.isConnected !== false) {
+          diagram.dataset.processed = 'error';
+          failures += 1;
+        }
+        continue;
+      }
+      if (!isCurrent() || diagram.isConnected === false) {
         mounted?.destroy?.();
-        break;
+        if (!isCurrent()) break;
+        continue;
       }
       mounts.add(mounted);
+      mountedByElement.set(diagram, mounted);
       mountedCount += 1;
       if (mounted?.error) {
         diagram.dataset.processed = 'error';
@@ -89,6 +102,23 @@ export async function renderDiagrams(container, { isCurrent = () => true } = {})
     throw new Error(`${failures} diagram(s) could not be rendered`);
   }
   return mountedCount > 0;
+}
+
+export function disposeDiagramsIn(nodes = []) {
+  for (const node of nodes) {
+    if (node?.nodeType !== 1) continue;
+    const targets = [
+      ...(node.matches?.('.mermaid') ? [node] : []),
+      ...(node.querySelectorAll?.('.mermaid') || []),
+    ];
+    for (const diagram of targets) {
+      const mounted = mountedByElement.get(diagram);
+      if (!mounted) continue;
+      mounted.destroy?.();
+      mounts.delete(mounted);
+      mountedByElement.delete(diagram);
+    }
+  }
 }
 
 export function disposeDiagrams() {

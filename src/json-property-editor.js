@@ -106,16 +106,26 @@ export function createJsonPropertyEditor({
       }
       if (!result.skipped) changed = true;
     }
-    if (lastError) return lastError;
+    if (lastError) {
+      if (changed) publish();
+      return lastError;
+    }
     if (changed) {
-      const focusedPath = document.activeElement?.closest?.('[data-json-property]')?.dataset?.jsonPath || null;
-      render({ focusPath: focusedPath });
+      const activeControl = document.activeElement;
+      const focusedRow = activeControl?.closest?.('[data-json-property]');
+      const focusedPath = focusedRow?.dataset?.jsonPath || null;
+      const focusedField = activeControl?.hasAttribute?.('data-json-key-editor')
+        ? 'key'
+        : activeControl?.hasAttribute?.('data-json-type-editor')
+          ? 'type'
+          : 'value';
+      render({ focusPath: focusedPath, focusField: focusedField });
       publish();
     }
     return { ok: true, skipped: !changed };
   };
 
-  const render = ({ focusPath = null } = {}) => {
+  const render = ({ focusPath = null, focusField = 'value' } = {}) => {
     if (disposed || !model?.ok) {
       root.replaceChildren();
       activeValueEl = null;
@@ -154,7 +164,7 @@ export function createJsonPropertyEditor({
       type.className = 'json-props__type';
       type.dataset.jsonTypeEditor = '';
       type.setAttribute('aria-label', `Type for ${row.key}`);
-      for (const name of [...(row.composite ? [row.type] : []), 'string', 'number', 'boolean', 'null']) {
+      for (const name of ['string', 'number', 'boolean', 'null', 'object', 'array']) {
         const option = document.createElement('option');
         option.value = name;
         option.textContent = name;
@@ -175,13 +185,23 @@ export function createJsonPropertyEditor({
         activeValueEl = value;
       });
 
-      const commit = () => {
-        if (disposed) return;
+      const commit = (event) => {
+        if (disposed || rendering) return;
         const result = commitValueElement(value);
         if (!result.ok) return;
         if (activeValueEl === value) activeValueEl = null;
         if (result.skipped) return;
-        render();
+        const related = event?.relatedTarget;
+        const nextRow = related && root.contains(related)
+          ? related.closest?.('[data-json-property]')
+          : null;
+        const nextPath = nextRow?.dataset?.jsonPath || null;
+        const nextField = related?.hasAttribute?.('data-json-key-editor')
+          ? 'key'
+          : related?.hasAttribute?.('data-json-type-editor')
+            ? 'type'
+            : 'value';
+        render(nextPath ? { focusPath: nextPath, focusField: nextField } : {});
         publish();
       };
       value.addEventListener('blur', commit);
@@ -193,7 +213,25 @@ export function createJsonPropertyEditor({
         }
       });
       type.addEventListener('change', () => {
-        value.textContent = { string: row.text, number: '0', boolean: 'false', null: 'null' }[type.value] ?? row.text;
+        const currentText = value.textContent.trim();
+        let converted = null;
+        if (type.value === 'string') {
+          converted = value.textContent;
+        } else if (type.value === 'number') {
+          const parsed = Number(currentText);
+          converted = currentText !== '' && Number.isFinite(parsed) && JSON.stringify(parsed) === currentText
+            ? currentText
+            : '0';
+        } else if (type.value === 'boolean') {
+          converted = currentText === 'true' ? 'true' : 'false';
+        } else if (type.value === 'null') {
+          converted = 'null';
+        } else if (type.value === 'object') {
+          converted = currentText.startsWith('{') ? currentText : '{}';
+        } else if (type.value === 'array') {
+          converted = currentText.startsWith('[') ? currentText : '[]';
+        }
+        value.textContent = converted ?? row.text;
         commit();
       });
 
@@ -210,7 +248,13 @@ export function createJsonPropertyEditor({
       error.setAttribute('role', 'status');
       item.append(key, type, value, error);
       list.append(item);
-      if (focusPath && row.path === focusPath) focusTarget = value;
+      if (focusPath && row.path === focusPath) {
+        focusTarget = focusField === 'key' && key.contentEditable === 'true'
+          ? key
+          : focusField === 'type'
+            ? type
+            : value;
+      }
     });
 
     const add = document.createElement('button');
@@ -226,7 +270,11 @@ export function createJsonPropertyEditor({
       }
       model = result.model;
       source = result.source;
-      render();
+      const addedRow = model.rows.at(-1);
+      render({
+        focusPath: addedRow?.path || null,
+        focusField: model.rootType === 'object' ? 'key' : 'value',
+      });
       publish();
     });
 
@@ -248,8 +296,14 @@ export function createJsonPropertyEditor({
     if (key !== 'z' && key !== 'y') return;
     event.preventDefault();
     const path = event.target.closest?.('[data-json-property]')?.dataset.jsonPath;
-    if (!flushPending().ok) return;
-    onHistory?.(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+    const isRedo = key === 'y' || event.shiftKey;
+    const flushed = flushPending();
+    if (!flushed.ok) {
+      if (isRedo) return;
+      // Undo from an invalid uncommitted cell discards the invalid draft edit.
+      render({ focusPath: path || null });
+    }
+    onHistory?.(isRedo ? 'redo' : 'undo');
     const values = valueElements();
     const target = values.find((value) => value.closest('[data-json-property]').dataset.jsonPath === path)
       || values[0] || root.querySelector('.json-props__add');

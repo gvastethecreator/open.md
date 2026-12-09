@@ -9,6 +9,18 @@ stable release is cut.
 
 ### Changed
 
+- Updated Vite (`8.4.2`), Node (`26.15.0`), pnpm (`12.28.0`), and compatible Rust Cargo crates; removed deprecated Cargo `homepage` metadata.
+- Split Shiki `@shikijs/langs/*` grammars into on-demand dynamic chunks instead of one upfront monolith bundle; defer Pretext loading until headings exist in the DOM.
+- Replace global subtree tooltip `MutationObserver` with startup migration, lazy pointer/focus ancestor migration, and per-target observation only while open.
+- File picker now keeps **Markdown and text** as the default filter and adds an **All supported files** filter; drag-and-drop/picker only prompt to discard unsaved edits when valid supported files are selected.
+- Optimized Read/Edit rendering: bounded streaming reads (`read_bounded`), zero-copy `open_document`, first-token fenced language parsing in `pulldown_cmark`, `renderDocument: false` on Read task checkbox saves, cached relative image URLs, per-node virtualized Pele diagram disposal, RFC 4180 multi-line CSV parsing with 200-column cap, JSON depth guard (`32` levels), and YAML/INI/TOML separator handling.
+- Improved accessibility, print layout (`@media print`), reduced-motion coverage (`html.is-app-reduce-motion` & view transitions), native `Ctrl+S` prevention outside Edit, `F3`/`Shift+F3` Find navigation, `DocumentFind` match highlighting & `<details>` expansion, and border/contrast tokens.
+
+### Fixed
+
+- Restored 6 missing Iconoir/Tabler CSS `--icon-mask` rules (`ti-arrows-right-left`, `iconoir-path-arrow`, `iconoir-media-image`, `iconoir-download`, `iconoir-expand`, `iconoir-one-finger-select-hand-gesture`), removed unused CSS icon rules, and enforced icon asset validation in `scripts/validate-frontend.mjs`.
+- Fixed Line Guide stage-relative scroll coordinate cache drift, Classic editor multi-line replacement offsets, `Edit` undo preservation across View/Read transitions, JSON property row cap growth, and `.env`/AVIF `mif1`/`avis` detection.
+- Fixed Windows read-only `.tmp` leak cleanup on save failures, duplicate Source/Rendered toasts, image zoom shortcut routing, and UNC path truncation in per-path theme memory.
 - Windows **Set default file types…** registers every supported type for the current user and opens the Windows per-type chooser. `.md` is the status that counts as the default. Other types stay optional until you confirm them. The app does not write the Windows default itself.
 
 ### Added

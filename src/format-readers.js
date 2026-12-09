@@ -4,7 +4,10 @@
  */
 
 export const DEFAULT_CSV_ROW_CAP = 500;
+export const DEFAULT_CSV_COL_CAP = 200;
 export const DEFAULT_JSON_NODE_CAP = 2000;
+const MAX_JSON_NODE_CAP = 10_000;
+const MAX_JSON_DEPTH = 32;
 const STRUCTURED_LINE_CAP = 500;
 const PLAIN_TEXT_CHAR_CAP = 256 * 1024;
 
@@ -41,6 +44,11 @@ function renderJsonNode(value, depth, state) {
 
   if (Array.isArray(value)) {
     if (value.length === 0) return '<span class="json-array">[]</span>';
+    if (depth >= MAX_JSON_DEPTH) {
+      state.truncated = true;
+      state.depthLimited = true;
+      return `<span class="json-truncated">… (${value.length} items)</span>`;
+    }
     const items = [];
     for (let index = 0; index < value.length; index += 1) {
       if (state.count >= state.nodeCap) {
@@ -56,6 +64,11 @@ function renderJsonNode(value, depth, state) {
   if (typeof value === 'object') {
     const keys = Object.keys(value);
     if (keys.length === 0) return '<span class="json-object">{}</span>';
+    if (depth >= MAX_JSON_DEPTH) {
+      state.truncated = true;
+      state.depthLimited = true;
+      return `<span class="json-truncated">… (${keys.length} keys)</span>`;
+    }
     const items = [];
     for (const key of keys) {
       if (state.count >= state.nodeCap) {
@@ -76,13 +89,15 @@ function renderJsonNode(value, depth, state) {
  */
 export function renderJsonRead(source, { nodeCap = DEFAULT_JSON_NODE_CAP } = {}) {
   const text = typeof source === 'string' ? source : '';
-  const cap = Math.max(1, Math.floor(Number(nodeCap) || DEFAULT_JSON_NODE_CAP));
+  const cap = Math.min(MAX_JSON_NODE_CAP, Math.max(1, Math.floor(Number(nodeCap) || DEFAULT_JSON_NODE_CAP)));
   try {
     const value = JSON.parse(text);
-    const state = { count: 0, nodeCap: cap, truncated: false };
+    const state = { count: 0, nodeCap: cap, truncated: false, depthLimited: false };
     const tree = renderJsonNode(value, 0, state);
     const warning = state.truncated
-      ? `Showing the first ${cap} JSON values.`
+      ? (state.count >= cap
+        ? `Showing the first ${cap} JSON values.`
+        : `Nested JSON depth capped at ${MAX_JSON_DEPTH} levels.`)
       : null;
     return {
       html: wrapRich(tree, { format: 'json', warning }),
@@ -103,44 +118,78 @@ export function renderJsonRead(source, { nodeCap = DEFAULT_JSON_NODE_CAP } = {})
   }
 }
 
-function parseCsvLine(line) {
-  const cells = [];
-  let current = '';
+function parseCsvRows(source, rowCap, colCap = DEFAULT_CSV_COL_CAP) {
+  const text = source.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  if (!text) return { rows: [], rowCount: 0, colTruncated: false };
+
+  const rows = [];
+  let rowCount = 0;
+  let colTruncated = false;
+  let row = [];
+  let cell = '';
   let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
+  let hasContent = false;
+
+  const commitCell = () => {
+    if (row.length < colCap) row.push(cell);
+    else colTruncated = true;
+    cell = '';
+  };
+
+  const finishRow = () => {
+    commitCell();
+    rowCount += 1;
+    if (rows.length < rowCap) rows.push(row);
+    row = [];
+    hasContent = false;
+  };
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
     if (inQuotes) {
+      hasContent = true;
       if (ch === '"') {
-        if (line[i + 1] === '"') {
-          current += '"';
+        if (text[i + 1] === '"') {
+          cell += '"';
           i += 1;
         } else {
           inQuotes = false;
         }
       } else {
-        current += ch;
+        cell += ch;
       }
-    } else if (ch === '"') {
+      continue;
+    }
+
+    if (ch === '"') {
       inQuotes = true;
+      hasContent = true;
     } else if (ch === ',') {
-      cells.push(current);
-      current = '';
+      hasContent = true;
+      commitCell();
+    } else if (ch === '\n') {
+      finishRow();
     } else {
-      current += ch;
+      hasContent = true;
+      cell += ch;
     }
   }
-  cells.push(current);
-  return cells;
+
+  if (hasContent || row.length > 0) {
+    finishRow();
+  }
+  return { rows, rowCount, colTruncated };
 }
 
 /**
  * @returns {{ html: string, warning: string | null, mode: 'rich' | 'plain', rowCount: number, truncated: boolean }}
  */
-export function renderCsvRead(source, { rowCap = DEFAULT_CSV_ROW_CAP } = {}) {
+export function renderCsvRead(source, { rowCap = DEFAULT_CSV_ROW_CAP, colCap = DEFAULT_CSV_COL_CAP } = {}) {
   const text = typeof source === 'string' ? source : '';
-  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  if (lines.length === 0) {
+  const cap = Math.max(1, Math.floor(Number(rowCap) || DEFAULT_CSV_ROW_CAP));
+  const maxCols = Math.max(1, Math.floor(Number(colCap) || DEFAULT_CSV_COL_CAP));
+  const { rows, rowCount, colTruncated } = parseCsvRows(text, cap, maxCols);
+  if (rowCount === 0) {
     return {
       html: wrapRich('<p class="format-read-empty">Empty CSV</p>', { format: 'csv' }),
       warning: null,
@@ -150,10 +199,8 @@ export function renderCsvRead(source, { rowCap = DEFAULT_CSV_ROW_CAP } = {}) {
     };
   }
 
-  const cap = Math.max(1, Math.floor(Number(rowCap) || DEFAULT_CSV_ROW_CAP));
-  const truncated = lines.length > cap;
-  const visible = lines.slice(0, cap);
-  const rows = visible.map(parseCsvLine);
+  const rowTruncated = rowCount > cap;
+  const truncated = rowTruncated || colTruncated;
   const colCount = rows.reduce((max, row) => Math.max(max, row.length), 0);
   const header = rows[0] || [];
   const body = rows.slice(1);
@@ -168,16 +215,17 @@ export function renderCsvRead(source, { rowCap = DEFAULT_CSV_ROW_CAP } = {}) {
     return `<tr>${cells}</tr>`;
   }).join('');
 
-  const warning = truncated
-    ? `Showing first ${cap} of ${lines.length} rows for performance.`
-    : null;
+  const warnings = [];
+  if (rowTruncated) warnings.push(`Showing first ${cap} of ${rowCount} rows for performance.`);
+  if (colTruncated) warnings.push(`Columns capped at ${maxCols}.`);
+  const warning = warnings.length > 0 ? warnings.join(' ') : null;
 
   const table = `<div class="format-read-table-wrap"><table class="format-read-table"><thead><tr>${headCells}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
   return {
     html: wrapRich(table, { format: 'csv', warning }),
     warning,
     mode: 'rich',
-    rowCount: lines.length,
+    rowCount,
     truncated,
   };
 }
@@ -212,15 +260,32 @@ export function renderStructuredTextRead(source, { format = 'ini' } = {}) {
         if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith(';')) {
           return `<div class="struct-comment">${escapeHtml(line)}</div>`;
         }
-        const eq = trimmed.indexOf('=');
-        const colon = trimmed.indexOf(':');
         let split = -1;
-        if (eq > 0 && (colon < 0 || eq < colon)) split = eq;
-        else if (colon > 0) split = colon;
+        let sep = ':';
+        if (format === 'yaml') {
+          if (!trimmed.startsWith('-')) {
+            const colonSpace = trimmed.indexOf(': ');
+            if (colonSpace > 0) split = colonSpace;
+            else if (trimmed.endsWith(':') && trimmed.length > 1 && !trimmed.includes('://')) {
+              split = trimmed.length - 1;
+            }
+          }
+        } else {
+          const eq = trimmed.indexOf('=');
+          const colon = trimmed.indexOf(':');
+          const validColon = colon > 0 && !trimmed.slice(colon).startsWith('://');
+          if (eq > 0 && (!validColon || eq < colon)) {
+            split = eq;
+            sep = '=';
+          } else if (validColon) {
+            split = colon;
+            sep = ':';
+          }
+        }
         if (split > 0) {
           const key = trimmed.slice(0, split).trim();
           const value = trimmed.slice(split + 1).trim();
-          return `<div class="struct-kv"${indentation}><span class="struct-key">${escapeHtml(key)}</span><span class="struct-sep">:</span><span class="struct-value">${escapeHtml(value)}</span></div>`;
+          return `<div class="struct-kv"${indentation}><span class="struct-key">${escapeHtml(key)}</span><span class="struct-sep">${sep}</span><span class="struct-value">${escapeHtml(value)}</span></div>`;
         }
         return `<div class="struct-line"${indentation}>${escapeHtml(format === 'yaml' ? trimmed : line)}</div>`;
       }).join('');
@@ -228,8 +293,9 @@ export function renderStructuredTextRead(source, { format = 'ini' } = {}) {
       buffer = [];
     };
 
+    const allowSections = format === 'ini' || format === 'toml';
     for (const line of lines.slice(0, STRUCTURED_LINE_CAP)) {
-      const section = line.match(/^\s*(?:\[\[([^\]]+)\]\]|\[([^\]]+)\])\s*$/);
+      const section = allowSections && line.match(/^\s*(?:\[\[([^\]]+)\]\]|\[([^\]]+)\])\s*$/);
       if (section) {
         flushBuffer();
         parts.push(`<h3 class="struct-section">${escapeHtml(section[1] || section[2])}</h3>`);

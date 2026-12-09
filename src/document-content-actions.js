@@ -301,36 +301,43 @@ export function createDocumentContentActions({
             id: 'duplicate-json-property',
             label: 'Duplicate property',
             icon: 'iconoir-copy',
-            onSelect: () => adapters.getEditorSession().jsonPropertyActions.duplicate(path),
+            onSelect: () => {
+              const result = adapters.getEditorSession().jsonPropertyActions.duplicate(path);
+              if (result?.ok === false) hooks.onToast?.(result.error || 'Could not duplicate property');
+            },
           },
           {
             id: 'delete-json-property',
             label: 'Delete property',
             icon: 'iconoir-trash',
             danger: true,
-            onSelect: () => adapters.getEditorSession().jsonPropertyActions.remove(path),
+            onSelect: () => {
+              const result = adapters.getEditorSession().jsonPropertyActions.remove(path);
+              if (result?.ok === false) hooks.onToast?.(result.error || 'Could not delete property');
+            },
           },
         );
       }
     }
 
-    items.push({
-      id: 'paste',
-      label: 'Paste text',
-      icon: 'iconoir-page-down',
-      shortcut: 'Ctrl+V',
-      onSelect: pasteClipboardText,
-    });
+    const isJsonProps = getEditorKind(currentFormat(), formatHint()) === 'json-props';
+    if (!isJsonProps || target.closest?.('[contenteditable="true"], [contenteditable=""]')) {
+      items.push({
+        id: 'paste',
+        label: 'Paste text',
+        icon: 'iconoir-page-down',
+        shortcut: 'Ctrl+V',
+        onSelect: pasteClipboardText,
+      });
+    }
 
     return {
-      label: getEditorKind(currentFormat(), formatHint()) === 'json-props'
+      label: isJsonProps
         ? 'JSON property actions'
         : 'Edit actions',
       items: compactItems(items),
     };
   };
-
-  const editContextItems = (target) => plainEditContextItems(target);
 
   const imageDocumentContextItems = () => {
     const path = adapters.getDocumentPath?.() || '';
@@ -379,18 +386,52 @@ export function createDocumentContentActions({
     };
   };
 
+  const extractJsonNodeValue = (node) => {
+    if (!node) return undefined;
+    if (node.classList?.contains('json-string')) return node.textContent.replace(/^"|"$/g, '');
+    if (node.classList?.contains('json-number')) return Number(node.textContent);
+    if (node.classList?.contains('json-bool')) return node.textContent === 'true';
+    if (node.classList?.contains('json-null')) return null;
+    if (node.classList?.contains('json-collapsible')) {
+      const list = node.querySelector(':scope > ul');
+      return extractJsonNodeValue(list);
+    }
+    if (node.classList?.contains('json-array')) {
+      if (node.tagName === 'SPAN') return [];
+      return [...node.children]
+        .filter((li) => li.classList.contains('json-item'))
+        .map((li) => extractJsonNodeValue(li.querySelector(':scope > :last-child')));
+    }
+    if (node.classList?.contains('json-object')) {
+      if (node.tagName === 'SPAN') return {};
+      const obj = {};
+      for (const li of node.children) {
+        if (!li.classList.contains('json-item')) continue;
+        const k = li.querySelector(':scope > .json-key')?.textContent;
+        if (k !== undefined) obj[k] = extractJsonNodeValue(li.querySelector(':scope > :last-child'));
+      }
+      return obj;
+    }
+    return node.textContent || '';
+  };
+
   const jsonReadExtras = (target, items) => {
-    const keyNode = target.closest?.('.json-key, .json-item');
+    const keyNode = target.closest?.('.json-item');
     if (!keyNode) return items;
-    const key = keyNode.querySelector?.('.json-key')?.textContent
-      || (keyNode.classList.contains('json-key') ? keyNode.textContent : '');
-    const index = keyNode.querySelector?.('.json-index')?.textContent;
+    const key = keyNode.querySelector?.(':scope > .json-key')?.textContent || '';
+    const index = keyNode.querySelector?.(':scope > .json-index')?.textContent;
     const valueNode = keyNode.querySelector?.(
-      '.json-string, .json-number, .json-bool, .json-null, .json-collapsible, .json-array, .json-object'
+      ':scope > .json-string, :scope > .json-number, :scope > .json-bool, :scope > .json-null, :scope > .json-collapsible, :scope > .json-array, :scope > .json-object',
     );
     let valueText = '';
     if (valueNode?.classList.contains('json-string')) {
       valueText = valueNode.textContent.replace(/^"|"$/g, '');
+    } else if (valueNode?.matches?.('.json-collapsible, .json-array, .json-object')) {
+      try {
+        valueText = JSON.stringify(extractJsonNodeValue(valueNode), null, 2);
+      } catch {
+        valueText = valueNode.textContent || '';
+      }
     } else if (valueNode) {
       valueText = valueNode.textContent || '';
     }
@@ -452,10 +493,12 @@ export function createDocumentContentActions({
 
     if (isMarkdownFormat(format, hint)) {
       if (link) {
+        const rawHref = link.getAttribute('href') || '';
+        const copiedHref = /^[a-z][a-z\d+.-]*:/i.test(rawHref) ? link.href : (rawHref || link.href);
         if (items.length) items.push({ type: 'separator' });
         items.push(
           { id: 'open-link', label: 'Open link', icon: 'iconoir-link', onSelect: () => link.click() },
-          { id: 'copy-link', label: 'Copy link', icon: 'iconoir-copy', onSelect: () => writeClipboardText(link.href, 'Link copied') },
+          { id: 'copy-link', label: 'Copy link', icon: 'iconoir-copy', onSelect: () => writeClipboardText(copiedHref, 'Link copied') },
         );
       } else if (code) {
         if (items.length) items.push({ type: 'separator' });
@@ -470,20 +513,21 @@ export function createDocumentContentActions({
         });
       } else if (diagram) {
         if (items.length) items.push({ type: 'separator' });
-        items.push(
-          {
-            id: 'copy-diagram-source',
-            label: 'Copy diagram source',
-            icon: 'iconoir-code',
-            onSelect: () => writeClipboardText(diagram.dataset.mermaidSource, 'Diagram source copied'),
-          },
-          {
+        items.push({
+          id: 'copy-diagram-source',
+          label: 'Copy diagram source',
+          icon: 'iconoir-code',
+          onSelect: () => writeClipboardText(diagram.dataset.mermaidSource, 'Diagram source copied'),
+        });
+        const svg = diagram.querySelector('svg');
+        if (svg) {
+          items.push({
             id: 'copy-diagram-svg',
             label: 'Copy diagram SVG',
             icon: 'iconoir-copy',
-            onSelect: () => writeClipboardText(diagram.querySelector('svg')?.outerHTML || '', 'Diagram SVG copied'),
-          },
-        );
+            onSelect: () => writeClipboardText(svg.outerHTML, 'Diagram SVG copied'),
+          });
+        }
       } else if (table) {
         if (items.length) items.push({ type: 'separator' });
         items.push({
@@ -611,7 +655,7 @@ export function createDocumentContentActions({
 
   const resolveContext = ({ target } = {}) => {
     if (disposed || !isElement(target) || adapters.isHelpVisible?.() || !adapters.isDocumentAvailable?.()) return null;
-    if (adapters.isEditMode?.()) return editContextItems(target);
+    if (adapters.isEditMode?.()) return plainEditContextItems(target);
     if (adapters.isSourceActive?.()) return sourceContextItems(target);
     return readContextItems(target);
   };

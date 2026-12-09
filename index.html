@@ -506,7 +506,7 @@
                   id="file-association-button"
                   class="reading-tool-toggle reading-tool-toggle--compact reading-tool-nav"
                   type="button"
-                  data-tooltip="Opens the system chooser. On Windows, set .md as the default and select any other supported type."
+                  data-tooltip="Opens system settings or chooser to make open.md the default handler for Markdown and text."
                   data-tooltip-side="left"
                   data-tooltip-delay="520"
                 >
@@ -555,7 +555,7 @@
       <div class="scroll-edge scroll-edge--bottom" aria-hidden="true"></div>
       <main id="viewport" class="viewport t-page-slide" data-page="1">
         <section id="reader-page" class="reader-page t-page" data-page-id="1">
-          <section id="empty-stage" class="empty-stage" aria-labelledby="empty-title">
+          <section id="empty-stage" class="empty-stage" aria-label="Welcome">
             <div class="empty-content">
               <div id="empty-logo-shell" class="empty-logo-shell" aria-hidden="true">
                 <img class="empty-logo" src="/src/assets/app-icon.png" width="256" height="256" alt="" />
@@ -635,14 +635,14 @@
                 <h2 id="shortcuts-help-title">Shortcuts</h2>
                 <dl class="help-shortcuts help-shortcuts--compact">
                   <div><dt><kbd>Ctrl</kbd> + <kbd>O</kbd></dt><dd>Open a file</dd></div>
-                  <div><dt><kbd>Ctrl</kbd> + <kbd>F</kbd></dt><dd>Find in Read or Edit. Enter / Shift+Enter move; Esc closes.</dd></div>
+                  <div><dt><kbd>Ctrl</kbd> + <kbd>F</kbd></dt><dd>Find in Read, Source, or Edit. Enter / F3 move; Esc closes.</dd></div>
                   <div><dt><kbd>Ctrl</kbd> + <kbd>F4</kbd></dt><dd>Close the current file</dd></div>
                   <div><dt><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd></dt><dd>Toggle Read and Edit</dd></div>
                   <div><dt><kbd>Ctrl</kbd> + <kbd>S</kbd></dt><dd>Save now</dd></div>
                   <div><dt><kbd>T</kbd> / <kbd>Shift</kbd> + <kbd>T</kbd></dt><dd>Change theme</dd></div>
                   <div><dt><kbd>Ctrl</kbd> + click theme</dt><dd>Cycle theme (same as <kbd>T</kbd>)</dd></div>
                   <div><dt><kbd>Ctrl</kbd> + <kbd>+</kbd>/<kbd>-</kbd>/<kbd>0</kbd></dt><dd>Adjust or reset zoom</dd></div>
-                  <div><dt><kbd>F1</kbd></dt><dd>Open About + Help</dd></div>
+                  <div><dt><kbd>F1</kbd></dt><dd>Toggle About + Help</dd></div>
                   <div><dt><kbd>Esc</kbd></dt><dd>Return to the document</dd></div>
                 </dl>
               </section>
@@ -657,6 +657,7 @@
         tabindex="0"
         role="scrollbar"
         aria-label="Document minimap"
+        aria-controls="reader-page"
         aria-orientation="vertical"
         aria-valuemin="0"
         aria-valuemax="100"

@@ -4,7 +4,7 @@ Packaged builds register `.md`, `.markdown`, and `.txt` as viewer associations. 
 
 On Windows, **Set default file types…** also registers every supported type for the current user: Markdown, the plain-text companions, and the raster images in `src/format-parity.json`. Registration points **Open with** at the running executable and then opens the Windows per-type chooser. `.md` is the association that the status treats as the default. The other types appear in that chooser and stay unchanged until you check them. The app never writes the Windows user default itself.
 
-The file picker filter stays Markdown and text. Companions and images still open through drag-and-drop, CLI paths, or Open with.
+The file picker defaults to Markdown and text and offers a second filter for all supported files (companions and images). Companions and images also open through drag-and-drop, CLI paths, or Open with.
 
 Format resolution uses the file extension first, then content magic bytes on accepted paths. A text companion that is actually a PNG opens as an image. An image extension whose content is not a valid image fails closed. Unknown extensions are rejected. Payload `format` / `kind` win over path re-guess.
 

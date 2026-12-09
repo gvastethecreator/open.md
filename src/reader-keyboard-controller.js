@@ -42,19 +42,19 @@ export function createReaderKeyboardController({
       return;
     }
 
-    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'e') {
+    if (command && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'e') {
       event.preventDefault();
       hooks.toggleEdit?.();
       return;
     }
 
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 's' && adapters.isEditMode?.()) {
+    if (command && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
       event.preventDefault();
-      hooks.saveEditor?.();
+      if (adapters.isEditMode?.()) hooks.saveEditor?.();
       return;
     }
 
-    if (command && event.key.toLowerCase() === 'o') {
+    if (command && !event.altKey && event.key.toLowerCase() === 'o') {
       event.preventDefault();
       hooks.openFile?.();
       return;
@@ -70,13 +70,13 @@ export function createReaderKeyboardController({
       return;
     }
 
-    if (command && (event.key === '=' || event.key === '+')) {
+    if (command && !event.altKey && (event.key === '=' || event.key === '+')) {
       event.preventDefault();
       hooks.zoomIn?.();
-    } else if (command && event.key === '-') {
+    } else if (command && !event.altKey && event.key === '-') {
       event.preventDefault();
       hooks.zoomOut?.();
-    } else if (command && event.key === '0') {
+    } else if (command && !event.altKey && event.key === '0') {
       event.preventDefault();
       hooks.resetZoom?.();
     }

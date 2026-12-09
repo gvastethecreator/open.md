@@ -263,7 +263,7 @@ export function createDocumentModeCoordinator({
     });
   };
 
-  const performChange = (requiredMode, update, announce) => {
+  const performChange = (requiredMode, update, announce, beforeMorph) => {
     if (disposed || !isAvailable(requiredMode)) return Promise.resolve(false);
     if (activeTransition) cancelTransition();
     const generation = ++changeGeneration;
@@ -288,6 +288,10 @@ export function createDocumentModeCoordinator({
         : undefined;
       const initialMode = current();
       hooks.closeTransientUi?.();
+      if (typeof beforeMorph === 'function') {
+        const allowed = await beforeMorph(initialMode);
+        if (!allowed || !isCurrentDocument()) return false;
+      }
       cycling = true;
       let restoredInsideMorph = false;
       let succeeded = false;
@@ -342,6 +346,11 @@ export function createDocumentModeCoordinator({
     return Boolean(entered) && isCurrentDocument();
   }, (nextMode) => {
     hooks.onToast?.(`${getDocumentModePresentation(nextMode).edit.label} mode`);
+  }, async (initialMode) => {
+    if ((initialMode === 'edit' || initialMode === 'source-edit') && typeof adapters.confirmExitEdit === 'function') {
+      return Boolean(await adapters.confirmExitEdit());
+    }
+    return true;
   });
 
   const dispose = () => {

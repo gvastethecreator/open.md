@@ -312,11 +312,6 @@ export function createToastPresenter({
     scheduleExit();
   };
 
-  const cancel = () => {
-    if (disposed) return;
-    cancelAnimations();
-  };
-
   const dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -327,5 +322,5 @@ export function createToastPresenter({
     toast.classList.remove('show', 'is-leaving', 'is-animating');
   };
 
-  return Object.freeze({ show, cancel, dispose, element: toast });
+  return Object.freeze({ show, dispose, element: toast });
 }

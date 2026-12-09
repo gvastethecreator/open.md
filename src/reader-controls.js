@@ -138,7 +138,8 @@ export function createReaderControls({
     if (elements.readingToolsHeaderLabel) {
       elements.readingToolsHeaderLabel.textContent = advancedOpen ? 'Advanced options' : 'View options';
     }
-    if (!advancedOpen && returnFocus) deferFocus(window, elements.advancedOptionsButton);
+    if (advancedOpen) deferFocus(window, elements.advancedBackButton);
+    else if (returnFocus) deferFocus(window, elements.advancedOptionsButton);
   }
 
   function setReadingToolsOpen(nextOpen, { returnFocus = false } = {}) {
@@ -185,6 +186,7 @@ export function createReaderControls({
     }
     updateSystemControls();
     body.classList.toggle(APP_REDUCE_MOTION_CLASS, Boolean(state.advanced.reduceMotion));
+    document.documentElement?.classList.toggle(APP_REDUCE_MOTION_CLASS, Boolean(state.advanced.reduceMotion));
     applyEdgeFade();
   }
 
@@ -227,10 +229,10 @@ export function createReaderControls({
         ? status.detail.trim()
         : null;
       associationTooltip = detail
-        || 'Opens the system chooser. On Windows, set .md as the default and select any other supported type.';
+        || 'Opens system settings or chooser to make open.md the default handler for Markdown and text.';
     } catch {
       if (!disposed) {
-        associationTooltip = 'Opens the system chooser. On Windows, set .md as the default and select any other supported type.';
+        associationTooltip = 'Opens system settings or chooser to make open.md the default handler for Markdown and text.';
       }
     }
   }
@@ -414,7 +416,7 @@ export function createReaderControls({
     hooks.onToast?.(`${kind === 'sans' ? 'Text font' : 'Monospaced font'}: ${presets[currentIndex].name}`);
   }
 
-  async function setReadingTool(tool, nextValue) {
+  async function setReadingTool(tool, nextValue, { silent = false } = {}) {
     if (disposed || !Object.hasOwn(DEFAULT_READING_TOOLS, tool) || !isDocumentAvailable()) return;
     const next = Boolean(nextValue);
     if (state.readingTools[tool] === next || typeof adapters.preferences?.update !== 'function') return;
@@ -458,7 +460,7 @@ export function createReaderControls({
         if (pendingSourceFrame === frame) pendingSourceFrame = null;
         if (!isCurrentSourceChange()) return;
         if (hasScrollSnapshot) hooks.restoreScrollPosition?.(scrollPosition);
-        (next ? elements.sourceView : elements.content)?.focus?.({ preventScroll: true });
+        if (!isEditMode()) (next ? elements.sourceView : elements.content)?.focus?.({ preventScroll: true });
       }) ?? null;
     }
 
@@ -470,7 +472,7 @@ export function createReaderControls({
       wordWrap: 'Word wrap',
       coloredHeadings: 'Heading colors',
     };
-    hooks.onToast?.(`${labels[tool]} ${next ? 'on' : 'off'}`);
+    if (!silent) hooks.onToast?.(`${labels[tool]} ${next ? 'on' : 'off'}`);
   }
 
   async function toggleAutoSave() {
@@ -510,6 +512,7 @@ export function createReaderControls({
 
   function openThemeSelect(select) {
     if (!select) return;
+    hooks.ensureThemeCatalog?.();
     if (typeof select.showPicker === 'function') {
       try {
         select.showPicker();
@@ -525,9 +528,6 @@ export function createReaderControls({
   function handleThemeFieldClick(event) {
     if (event.ctrlKey || event.metaKey) {
       // Ctrl+click on the theme row cycles like T without opening the native select.
-      if (event.target?.closest?.('select')) {
-        event.preventDefault();
-      }
       event.preventDefault();
       event.stopPropagation();
       hooks.cycleTheme?.(event.shiftKey ? -1 : 1);
@@ -591,6 +591,11 @@ export function createReaderControls({
     });
     listen(document, 'pointerdown', (event) => {
       if (readingToolsOpen && !elements.readingToolsShell?.contains(event.target)) setReadingToolsOpen(false);
+    });
+    listen(elements.readingToolsShell, 'focusout', (event) => {
+      if (!readingToolsOpen) return;
+      const nextTarget = event.relatedTarget;
+      if (nextTarget && !elements.readingToolsShell?.contains(nextTarget)) setReadingToolsOpen(false);
     });
     refresh();
     void refreshSystemSettings();

@@ -58,6 +58,7 @@ fn build_document_window(app: &AppHandle, path: &str) -> Result<(), String> {
     tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(url.into()))
         .title("open.md")
         .decorations(false)
+        .shadow(true)
         .inner_size(900.0, 700.0)
         .min_inner_size(440.0, 320.0)
         .center()
@@ -72,7 +73,7 @@ fn open_new_window(app: AppHandle, path: String) -> Result<(), String> {
     build_document_window(&app, &path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_process_instance_mode() -> serde_json::Value {
     let disk = app_settings::load();
     let process_allows = PROCESS_ALLOWS_MULTIPLE_INSTANCES.load(Ordering::SeqCst);
@@ -83,7 +84,7 @@ fn get_process_instance_mode() -> serde_json::Value {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_allow_multiple_instances(
     value: bool,
 ) -> Result<app_settings::SetAllowMultipleInstancesResult, String> {
@@ -95,7 +96,7 @@ fn get_file_association_status() -> file_associations::FileAssociationStatus {
     file_associations::get_status()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn request_file_association() -> Result<file_associations::FileAssociationActionResult, String> {
     file_associations::request_association()
 }
@@ -108,6 +109,27 @@ fn initial_file_paths(args: &[String]) -> Vec<String> {
         .collect()
 }
 
+fn resolve_cli_paths(args: &[String], cwd: &str) -> Vec<String> {
+    let base = if cwd.is_empty() {
+        None
+    } else {
+        Some(Path::new(cwd))
+    };
+    args.iter()
+        .skip(1)
+        .filter(|argument| !argument.is_empty() && !argument.starts_with("--"))
+        .map(|argument| {
+            let path = Path::new(argument);
+            if path.is_relative() {
+                if let Some(dir) = base {
+                    return dir.join(path).to_string_lossy().into_owned();
+                }
+            }
+            argument.clone()
+        })
+        .collect()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let boot_settings = app_settings::load();
@@ -117,7 +139,7 @@ pub fn run() {
     // Single-instance must register first when enabled (plugin contract).
     let mut builder = tauri::Builder::default();
     if !boot_settings.allow_multiple_instances {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             if let Some(window) = open_requests::coordinator_label(app)
                 .and_then(|label| app.get_webview_window(&label))
             {
@@ -127,11 +149,7 @@ pub fn run() {
                     }
                 }
             }
-            let paths = args
-                .into_iter()
-                .skip(1)
-                .filter(|argument| !argument.is_empty() && !argument.starts_with("--"))
-                .collect();
+            let paths = resolve_cli_paths(&args, &cwd);
             open_requests::deliver(app, paths);
         }));
     }
@@ -186,7 +204,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::initial_file_paths;
+    use super::{initial_file_paths, resolve_cli_paths};
 
     #[test]
     fn preserves_non_flag_command_line_paths_for_frontend_policy() {
@@ -205,5 +223,14 @@ mod tests {
             ]
         );
         assert!(initial_file_paths(&["open-md".to_string()]).is_empty());
+    }
+
+    #[test]
+    fn resolves_relative_single_instance_paths_against_caller_cwd() {
+        let args = vec!["open-md".to_string(), "notes.md".to_string()];
+        let resolved = resolve_cli_paths(&args, r"C:\work\docs");
+        assert_eq!(resolved.len(), 1);
+        assert!(resolved[0].ends_with("notes.md"));
+        assert!(resolved[0].contains("docs"));
     }
 }

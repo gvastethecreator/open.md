@@ -208,6 +208,7 @@ function updateWindowUrl(filePath = null) {
   if (typeof window === 'undefined') return;
 
   const url = new URL(window.location.href);
+  url.hash = '';
   if (filePath) {
     url.searchParams.set('file', filePath);
   } else {
@@ -303,11 +304,12 @@ function setReadingToolsOpen(nextOpen, { returnFocus = false } = {}) {
 
 function applyReadingTools() {
   readerControls?.refresh();
+  documentFind?.refresh?.();
   updateStatus(getCurrentFilePath());
 }
 
-async function setReadingTool(tool, nextValue) {
-  return readerControls?.setReadingTool(tool, nextValue);
+async function setReadingTool(tool, nextValue, options) {
+  return readerControls?.setReadingTool(tool, nextValue, options);
 }
 
 function syncViewportState() {
@@ -372,7 +374,7 @@ function cycleTheme(direction = 1) {
   themeCoordinator?.cycle(direction);
 }
 
-async function confirmEditorDiscard(message = 'Discard unsaved changes?') {
+async function confirmEditorDiscard(message = 'Discard unsaved changes?', { exitOnConfirm = true } = {}) {
   if (!editorSession?.isDirty()) return true;
   try {
     const discard = await runtimeAdapters?.dialogs?.confirm?.(message, {
@@ -381,13 +383,19 @@ async function confirmEditorDiscard(message = 'Discard unsaved changes?') {
       okLabel: 'Discard',
       cancelLabel: 'Keep editing',
     });
-    if (discard) editorSession.exit({ force: true });
+    if (discard && exitOnConfirm) editorSession.exit({ force: true });
     return discard === true;
   } catch (error) {
     console.error('Could not confirm discarding unsaved changes:', error);
     showToast('Could not confirm closing. Your changes are still here.');
     return false;
   }
+}
+
+function discardEditorDraft() {
+  if (!editorSession?.isEditing()) return;
+  editorSession.exit({ force: true });
+  documentModeCoordinator?.refresh();
 }
 
 async function closeCurrentFile() {
@@ -398,6 +406,7 @@ async function closeCurrentFile() {
 }
 
 function resetDocumentReadingState() {
+  documentFind?.close();
   readingNavigation?.reset();
   readerViewport?.reset();
 }
@@ -411,9 +420,9 @@ function commitDocumentViewState(value) {
   appLoadingScreen?.complete();
 }
 
-async function exitEditMode() {
+async function exitEditMode({ confirmed = false } = {}) {
   const path = getCurrentFilePath();
-  if (!await confirmEditorDiscard('Discard unsaved changes and return to reading?')) return false;
+  if (!confirmed && !await confirmEditorDiscard('Discard unsaved changes and return to reading?')) return false;
   // Accepting a dirty-discard exits immediately inside confirmEditorDiscard;
   // report that successful transition instead of attempting a second exit.
   const exited = editorSession
@@ -423,8 +432,14 @@ async function exitEditMode() {
   if (!exited || !path || refreshPath !== path) return exited;
 
   const refreshed = await readerShell?.reload({ quiet: true });
-  if (getCurrentFilePath() === path && refreshed?.status !== 'ready') {
-    showToast('Saved, but the reading view could not refresh');
+  if (getCurrentFilePath() === path) {
+    if (refreshed?.status === 'ready' && refreshed.document) {
+      documentViewState?.commitDocument({ path, document: refreshed.document });
+      readingNavigation?.markDirty();
+      updateStatus(path);
+    } else if (refreshed?.status !== 'ready') {
+      showToast('Saved, but the reading view could not refresh');
+    }
   }
   return exited;
 }
@@ -436,9 +451,7 @@ function mountDocumentViewState(own) {
       getEditorSession: () => editorSession,
     },
     hooks: {
-      replaceDocument: (value) => value
-        ? documentSaveCoordinator?.replaceDocument(value)
-        : documentSaveCoordinator?.replaceDocument(),
+      replaceDocument: (value) => documentSaveCoordinator?.replaceDocument(value),
       resetReadingState: resetDocumentReadingState,
       closeReadingTools: () => setReadingToolsOpen(false),
       syncViewport: syncViewportState,
@@ -461,7 +474,7 @@ function mountDocumentViewState(own) {
           updateStatus(path);
           return;
         }
-        if (ui.sourceContent) ui.sourceContent.textContent = savedDocument.source;
+        readerShell?.syncSavedDocument?.(savedDocument);
         readingNavigation?.markDirty();
         responsiveTypography?.schedule();
         updateStatus(path);
@@ -512,6 +525,7 @@ function mountReaderViewport(own) {
     hooks: {
       closeTransientUi: () => readerControls?.closeTransient(),
       onHelpChanged: () => {
+        if (isHelpVisible()) documentFind?.close();
         updateStatus(getCurrentFilePath());
         updateWindowTitle(getCurrentFilePath());
         readingNavigation?.handleScroll();
@@ -589,6 +603,7 @@ function mountReaderControls(own) {
         }
       },
       cycleTheme,
+      ensureThemeCatalog: () => themeCoordinator?.ensureCatalog?.(),
       onPreferenceResult: reportPreferenceResult,
       onToast: showToast,
       onDiagnostic: (message, error) => console.error(`${message}:`, error),
@@ -678,7 +693,22 @@ function mountDocumentSaveCoordinator(own) {
     adapters: {
       isEditing,
       saveEditor: (options) => editorSession?.save(options),
-      saveDocument: (path, source, options) => runtimeAdapters.documents.save(path, source, options),
+      saveDocument: async (path, source, options) => {
+        const result = await runtimeAdapters.documents.save(path, source, {
+          ...options,
+          renderDocument: false,
+        });
+        if (result && typeof result.html === 'string' && typeof result.source === 'string') {
+          return result;
+        }
+        const currentDoc = getCurrentDocument();
+        return {
+          ...currentDoc,
+          source,
+          lineCount: source.split('\n').length,
+          characterCount: [...source].length,
+        };
+      },
       confirmOverwrite: () => runtimeAdapters.dialogs.confirm(
         'Overwrite the changes made on disk with your draft?',
         { title: 'open.md', kind: 'warning', okLabel: 'Overwrite', cancelLabel: 'Keep draft' },
@@ -686,7 +716,8 @@ function mountDocumentSaveCoordinator(own) {
     },
     hooks: {
       notify: showToast,
-      onTaskCommitted: ({ path, document: savedDocument }) => {
+      onTaskCommitted: ({ path, document: savedDocument, sourceLine, checked }) => {
+        readerShell?.syncTaskCheckbox?.(sourceLine, checked);
         documentViewState?.applySavedDocument({ path, document: savedDocument });
       },
       onDiagnostic: (message, error) => console.error(`${message}:`, error),
@@ -722,10 +753,11 @@ function mountDocumentModeCoordinator(own) {
       ),
       getDocumentIdentity: getCurrentDocument,
       enterEdit: () => editorSession?.enter(),
-      exitEdit: exitEditMode,
+      confirmExitEdit: () => confirmEditorDiscard('Discard unsaved changes and return to reading?', { exitOnConfirm: false }),
+      exitEdit: () => exitEditMode({ confirmed: true }),
       setSource: async (active) => {
         if (isEditing() && editorSession?.preparePresentationChange?.() === false) return false;
-        return setReadingTool('source', active);
+        return setReadingTool('source', active, { silent: true });
       },
     },
     hooks: {
@@ -897,6 +929,7 @@ function mountReaderKeyboard(own) {
       closeHelp: () => setHelpVisible(false),
       closeReadingTools: () => setReadingToolsOpen(false, { returnFocus: true }),
       toggleEdit: () => {
+        if (!hasLoadedDocument()) return;
         if (!documentAllowsMode('edit')) {
           showToast('This document opens read-only');
           return;
@@ -907,9 +940,21 @@ function mountReaderKeyboard(own) {
       openFile: openFilePicker,
       openFind: () => documentFind.open(),
       closeFile: closeCurrentFile,
-      zoomIn: () => readerZoom?.zoomIn(),
-      zoomOut: () => readerZoom?.zoomOut(),
-      resetZoom: () => readerZoom?.reset(),
+      zoomIn: () => {
+        const viewer = getCurrentDocument()?.kind === 'image' ? readerShell?.getImageViewer?.() : null;
+        if (viewer) viewer.setScale(viewer.getScale() * 1.25, { animate: true });
+        else readerZoom?.zoomIn();
+      },
+      zoomOut: () => {
+        const viewer = getCurrentDocument()?.kind === 'image' ? readerShell?.getImageViewer?.() : null;
+        if (viewer) viewer.setScale(viewer.getScale() / 1.25, { animate: true });
+        else readerZoom?.zoomOut();
+      },
+      resetZoom: () => {
+        const viewer = getCurrentDocument()?.kind === 'image' ? readerShell?.getImageViewer?.() : null;
+        if (viewer) viewer.fit();
+        else readerZoom?.reset();
+      },
       cycleTheme,
     },
   }));
@@ -927,7 +972,8 @@ function mountDocumentIngress(own) {
     document,
     adapters: {
       openDocument: (value) => readerShell?.open(value),
-      canChangeDocument: () => confirmEditorDiscard(),
+      canChangeDocument: () => confirmEditorDiscard(undefined, { exitOnConfirm: false }),
+      discardDraft: discardEditorDraft,
       acknowledgeOpenFile: (id) => runtimeAdapters.openRequests.acknowledge(id),
       listen: runtimeAdapters.ingress.listen,
       openFileDialog: runtimeAdapters.ingress.openFileDialog,

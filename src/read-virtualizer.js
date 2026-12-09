@@ -34,7 +34,16 @@ function decodeEntities(text) {
 }
 
 export function shouldVirtualizeRead(html) {
-  return html.length >= VIRTUALIZE_MIN_HTML_LENGTH && html.includes(READ_BLOCK_MARK);
+  if (html.length < VIRTUALIZE_MIN_HTML_LENGTH || !html.includes(READ_BLOCK_MARK)) return false;
+  let count = 0;
+  let from = 0;
+  while (count < VIRTUALIZE_MIN_BLOCKS) {
+    const idx = html.indexOf(READ_BLOCK_MARK, from);
+    if (idx === -1) return false;
+    count += 1;
+    from = idx + READ_BLOCK_MARK.length;
+  }
+  return true;
 }
 
 /**
@@ -57,6 +66,7 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
   }
 
   let blocks = [];
+  let kinds = [];
   let heights = new Float64Array(0);
   let measuredSum = 0;
   let measuredCount = 0;
@@ -70,6 +80,7 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
   let updating = false;
   let lastWidth = '';
   let resizeObserver = null;
+  let scrollBound = false;
   let layoutTimer = null;
   const layoutListeners = new Set();
   const texts = new Map();
@@ -82,7 +93,9 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
   const buildPrefix = () => {
     if (!prefixDirty) return;
     const guess = estimate();
-    prefix = new Float64Array(blocks.length + 1);
+    if (prefix.length !== blocks.length + 1) {
+      prefix = new Float64Array(blocks.length + 1);
+    }
     for (let index = 0; index < blocks.length; index += 1) {
       prefix[index + 1] = prefix[index] + (Number.isNaN(heights[index]) ? guess : heights[index]);
     }
@@ -92,6 +105,7 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
   const setHeight = (index, value) => {
     const previous = heights[index];
     if (!Number.isNaN(previous)) {
+      if (Math.abs(previous - value) < 0.25) return;
       measuredSum -= previous;
       measuredCount -= 1;
     }
@@ -192,9 +206,9 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
     if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
   };
 
-  const retarget = (nextStart, nextEnd) => {
+  const retarget = (nextStart, nextEnd, { measured = false } = {}) => {
     const reference = referenceTop();
-    measureMounted();
+    if (!measured) measureMounted();
     let added;
     const keptStart = Math.max(start, nextStart);
     const keptEnd = Math.min(end, nextEnd);
@@ -245,7 +259,7 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
       const innerStart = indexAt(viewTop - margin / 2);
       const innerEnd = Math.min(blocks.length, indexAt(viewTop + viewHeight + margin / 2) + 1);
       const covered = end > start && start <= innerStart && end >= innerEnd;
-      if (force || !covered) retarget(wantStart, wantEnd);
+      if (force || !covered) retarget(wantStart, wantEnd, { measured: true });
       else notifyLayout();
     } finally {
       updating = false;
@@ -263,7 +277,12 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
   const textOf = (index) => {
     let text = texts.get(index);
     if (text === undefined) {
-      text = decodeEntities(blocks[index].replace(/<[^>]*>/g, ''));
+      text = decodeEntities(
+        blocks[index]
+          .replace(/<button\b[^>]*>[\s\S]*?<\/button>/gi, '')
+          .replace(/<\/(?:p|div|li|pre|h[1-6]|td|th)>/gi, '\n')
+          .replace(/<[^>]*>/g, ''),
+      ).replace(/\n$/, '');
       texts.set(index, text);
     }
     return text;
@@ -295,9 +314,18 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
   };
 
   const load = (html) => {
+    dropEntries(mountedBlocks);
+    mountedBlocks = [];
+    if (scrollBound) {
+      scroller.removeEventListener('scroll', schedule);
+      scrollBound = false;
+    }
+    resizeObserver?.disconnect();
+    resizeObserver = null;
     const parts = html.split(READ_BLOCK_MARK);
     if (parts[0] === '') parts.shift();
     blocks = parts;
+    kinds = [];
     heights = new Float64Array(blocks.length).fill(Number.NaN);
     measuredSum = 0;
     measuredCount = 0;
@@ -306,12 +334,12 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
     lines.clear();
     start = 0;
     end = 0;
-    mountedBlocks = [];
     generation += 1;
     content.replaceChildren(topSpacer, bottomSpacer);
     lastWidth = '';
     update({ force: true });
     scroller.addEventListener('scroll', schedule, { passive: true });
+    scrollBound = true;
     if (typeof window.ResizeObserver === 'function') {
       resizeObserver = new window.ResizeObserver(() => schedule());
       resizeObserver.observe(content);
@@ -351,6 +379,15 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
     },
     /** Block heights for a minimap, merged into at most `maxBars` runs. */
     blockHeights(maxBars = 1500) {
+      if (kinds.length !== blocks.length) {
+        kinds = blocks.map((block) => (
+          /^\s*(?:<[^>]*>)*<h[1-6]\b/.test(block)
+            ? 'heading'
+            : /^\s*(?:<[^>]*>)*<pre\b/.test(block)
+              ? 'code'
+              : 'text'
+        ));
+      }
       const size = Math.max(1, Math.ceil(blocks.length / maxBars));
       const bars = [];
       for (let from = 0; from < blocks.length; from += size) {
@@ -358,12 +395,30 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
         let kind = 'text';
         for (let index = from; index < Math.min(blocks.length, from + size); index += 1) {
           height += heightAt(index);
-          if (/^\s*(?:<[^>]*>)*<h[1-6]\b/.test(blocks[index])) kind = 'heading';
-          else if (kind === 'text' && /^\s*(?:<[^>]*>)*<pre\b/.test(blocks[index])) kind = 'code';
+          const entryKind = kinds[index];
+          if (entryKind === 'heading') kind = 'heading';
+          else if (kind === 'text' && entryKind === 'code') kind = 'code';
         }
         bars.push({ height, kind });
       }
       return bars;
+    },
+    updateTaskCheckbox(sourceLine, checked) {
+      if (!Number.isFinite(sourceLine)) return false;
+      const needle = `data-source-line="${sourceLine}"`;
+      const blockIndex = blocks.findIndex((block) => block.includes('type="checkbox"') && block.includes(needle));
+      if (blockIndex < 0) return false;
+      const pattern = new RegExp(`(<input\\b[^>]*${needle}[^>]*>)`, 'i');
+      const updated = blocks[blockIndex].replace(pattern, (tag) => {
+        const cleaned = tag
+          .replace(/\s+checked(?=(?:\s|>))/i, '')
+          .replace(/\s+aria-label="[^"]*"/i, ` aria-label="${checked ? 'Mark task incomplete' : 'Mark task complete'}"`);
+        return checked ? cleaned.replace(/>$/, ' checked>') : cleaned;
+      });
+      if (updated === blocks[blockIndex]) return false;
+      blocks[blockIndex] = updated;
+      texts.delete(blockIndex);
+      return true;
     },
     onLayoutChange(listener) {
       layoutListeners.add(listener);
@@ -373,12 +428,14 @@ export function createReadVirtualizer({ window, content, scroller, onMount, onMo
       if (disposed) return;
       disposed = true;
       scroller.removeEventListener('scroll', schedule);
+      scrollBound = false;
       resizeObserver?.disconnect();
       if (frame !== null) window.cancelAnimationFrame(frame);
       window.clearTimeout(layoutTimer);
-      mountedBlocks.forEach((entry) => entry.dispose?.());
+      dropEntries(mountedBlocks);
       mountedBlocks = [];
       blocks = [];
+      kinds = [];
       layoutListeners.clear();
     },
   };

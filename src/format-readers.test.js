@@ -75,4 +75,24 @@ describe('format readers', () => {
     expect(buildCompanionReadHtml('a,b\n1,2', 'csv').mode).toBe('rich');
     expect(buildCompanionReadHtml('k=v', 'env').mode).toBe('rich');
   });
+
+  it('handles multi-line quoted CSV cells, YAML lists/URLs, INI = separators, and deep JSON', () => {
+    const csv = renderCsvRead('name,notes\n"Alice","line one\nline two"');
+    expect(csv.rowCount).toBe(2);
+    expect(csv.html).toContain('line one\nline two');
+
+    const yaml = renderStructuredTextRead('urls:\n  - https://example.com\n  items: [a, b]', { format: 'yaml' });
+    expect(yaml.html).not.toContain('struct-section');
+    expect(yaml.html).toContain('- https://example.com');
+    expect(yaml.html).not.toContain('<span class="struct-key">- https</span>');
+
+    const ini = renderStructuredTextRead('host=localhost', { format: 'ini' });
+    expect(ini.html).toContain('<span class="struct-sep">=</span>');
+
+    let deep = { value: 1 };
+    for (let i = 0; i < 40; i += 1) deep = { nested: deep };
+    const deepResult = renderJsonRead(JSON.stringify(deep));
+    expect(deepResult.truncated).toBe(true);
+    expect(deepResult.warning).toMatch(/depth capped/i);
+  });
 });

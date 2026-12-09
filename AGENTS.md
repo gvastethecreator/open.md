@@ -1,6 +1,6 @@
 # Repository instructions
 
-pnpm 12.26.0, Node.js 26.14.0, Cargo in `src-tauri`. Full gate: `pnpm run verify`.
+pnpm 12.28.0, Node.js 26.15.0, Cargo in `src-tauri`. Full gate: `pnpm run verify`.
 
 ## Agent skills
 

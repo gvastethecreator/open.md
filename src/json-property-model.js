@@ -174,10 +174,12 @@ export function updateJsonPropertyModel(model, path, nextText, { key, type } = {
     }
     if (rows.some((item) => item.key === key)) return { ok: false, error: 'This property name already exists', path };
   }
-  if (type !== undefined && !['string', 'number', 'boolean', 'null', row.type].includes(type)) {
+  if (type !== undefined && !['string', 'number', 'boolean', 'null', 'object', 'array', row.type].includes(type)) {
     return { ok: false, error: 'Unsupported value type', path };
   }
-  const cellType = type && type !== row.type ? type : row.composite ? 'composite' : row.type;
+  const cellType = type && type !== row.type
+    ? (type === 'object' || type === 'array' ? 'composite' : type)
+    : row.composite ? 'composite' : row.type;
   let parsed;
   try {
     parsed = parseCellText(cellType, nextText);
@@ -223,7 +225,9 @@ export function removeJsonProperty(model, path) {
   });
   let source = JSON.stringify(root, null, model.indent);
   if (model.trailingNewline) source += '\n';
-  const next = parseJsonPropertyModel(source);
+  const next = parseJsonPropertyModel(source, {
+    rowCap: Math.max(JSON_PROPS_ROW_CAP, model.rows.length + 100),
+  });
   if (!next.ok) return { ok: false, error: 'Could not rebuild JSON' };
   return { ok: true, model: next, source };
 }
@@ -253,7 +257,9 @@ export function duplicateJsonProperty(model, path) {
 
   let source = JSON.stringify(root, null, model.indent);
   if (model.trailingNewline) source += '\n';
-  const next = parseJsonPropertyModel(source);
+  const next = parseJsonPropertyModel(source, {
+    rowCap: Math.max(JSON_PROPS_ROW_CAP, model.rows.length + 100),
+  });
   if (!next.ok) return { ok: false, error: 'Could not rebuild JSON' };
   return { ok: true, model: next, source };
 }
@@ -274,7 +280,9 @@ export function addJsonProperty(model, { key = 'newKey', value = '' } = {}) {
   }
   let source = JSON.stringify(root, null, model.indent);
   if (model.trailingNewline) source += '\n';
-  const next = parseJsonPropertyModel(source);
+  const next = parseJsonPropertyModel(source, {
+    rowCap: Math.max(JSON_PROPS_ROW_CAP, model.rows.length + 100),
+  });
   if (!next.ok) return { ok: false, error: 'Could not rebuild JSON' };
   return { ok: true, model: next, source };
 }

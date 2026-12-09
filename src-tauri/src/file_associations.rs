@@ -106,39 +106,42 @@ pub fn request_association() -> Result<FileAssociationActionResult, String> {
     }
 }
 
-fn supported_file_types() -> Vec<(String, String)> {
-    let parsed: serde_json::Value =
-        serde_json::from_str(FORMAT_PARITY).unwrap_or(serde_json::Value::Null);
-    let mut types = Vec::new();
-    for (group, label) in [
-        ("markdownExtensions", "Markdown"),
-        ("plainTextExtensions", "Text"),
-        ("imageExtensions", "Image"),
-    ] {
-        let Some(extensions) = parsed.get(group).and_then(|entry| entry.as_array()) else {
-            continue;
-        };
-        for extension in extensions {
-            let Some(extension) = extension.as_str() else {
+fn supported_file_types() -> &'static [(String, String)] {
+    static TYPES: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    TYPES.get_or_init(|| {
+        let parsed: serde_json::Value =
+            serde_json::from_str(FORMAT_PARITY).unwrap_or(serde_json::Value::Null);
+        let mut types = Vec::new();
+        for (group, label) in [
+            ("markdownExtensions", "Markdown"),
+            ("plainTextExtensions", "Text"),
+            ("imageExtensions", "Image"),
+        ] {
+            let Some(extensions) = parsed.get(group).and_then(|entry| entry.as_array()) else {
                 continue;
             };
-            if extension.is_empty()
-                || !extension
-                    .chars()
-                    .all(|character| character.is_ascii_alphanumeric())
-            {
-                continue;
+            for extension in extensions {
+                let Some(extension) = extension.as_str() else {
+                    continue;
+                };
+                if extension.is_empty()
+                    || !extension
+                        .chars()
+                        .all(|character| character.is_ascii_alphanumeric())
+                {
+                    continue;
+                }
+                if types.iter().any(|(existing, _)| existing == extension) {
+                    continue;
+                }
+                types.push((extension.to_string(), format!("{label} (.{extension})")));
             }
-            if types.iter().any(|(existing, _)| existing == extension) {
-                continue;
-            }
-            types.push((extension.to_string(), format!("{label} (.{extension})")));
         }
-    }
-    if types.is_empty() {
-        types.push(("md".to_string(), "Markdown (.md)".to_string()));
-    }
-    types
+        if types.is_empty() {
+            types.push(("md".to_string(), "Markdown (.md)".to_string()));
+        }
+        types
+    })
 }
 
 fn headline_status(markdown_is_default: bool, registered: bool) -> &'static str {
@@ -182,10 +185,16 @@ fn windows_status() -> FileAssociationStatus {
         .iter()
         .map(|(extension, _)| extension.clone())
         .collect();
-    let markdown_is_default = extension_opens_with_openmd("md");
+    let mut markdown_is_default = false;
     let default_count = types
         .iter()
-        .filter(|(extension, _)| extension_opens_with_openmd(extension))
+        .filter(|(extension, _)| {
+            let is_default = extension_opens_with_openmd(extension);
+            if extension == "md" {
+                markdown_is_default = is_default;
+            }
+            is_default
+        })
         .count();
     let registered = openmd_command_registered("md");
     let status = headline_status(markdown_is_default, registered);
@@ -418,7 +427,11 @@ impl Drop for ComApartment {
 
 #[cfg(target_os = "windows")]
 fn open_windows_default_apps() -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
     let status = Command::new("cmd")
+        .creation_flags(CREATE_NO_WINDOW)
         .args([
             "/C",
             "start",
@@ -431,6 +444,7 @@ fn open_windows_default_apps() -> Result<(), String> {
         return Ok(());
     }
     let fallback = Command::new("cmd")
+        .creation_flags(CREATE_NO_WINDOW)
         .args(["/C", "start", "", "ms-settings:defaultapps"])
         .status()
         .map_err(|error| format!("Could not open Windows default-app settings: {error}"))?;
@@ -498,7 +512,7 @@ fn registry_sz(
     name: &str,
 ) -> Option<String> {
     use windows::core::PCWSTR;
-    use windows::Win32::System::Registry::{RegGetValueW, RRF_RT_REG_SZ};
+    use windows::Win32::System::Registry::{RegGetValueW, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ};
 
     unsafe {
         let path = wide(subkey);
@@ -513,7 +527,7 @@ fn registry_sz(
             root,
             PCWSTR(path.as_ptr()),
             name_ptr,
-            RRF_RT_REG_SZ,
+            RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
             None,
             None,
             Some(&mut size),
@@ -529,7 +543,7 @@ fn registry_sz(
             root,
             PCWSTR(path.as_ptr()),
             name_ptr,
-            RRF_RT_REG_SZ,
+            RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
             None,
             Some(buffer.as_mut_ptr().cast()),
             Some(&mut size),
@@ -680,13 +694,12 @@ fn linux_request() -> Result<FileAssociationActionResult, String> {
     }
 
     // Fall back to opening a settings UI when present.
-    for command in ["xdg-open", "gnome-control-center", "systemsettings5"] {
-        let args: &[&str] = match command {
-            "xdg-open" => &["applications:"],
-            "gnome-control-center" => &["default-applications"],
-            "systemsettings5" => &["componentchooser"],
-            _ => &[],
-        };
+    for (command, args) in [
+        ("gnome-control-center", &["default-applications"][..]),
+        ("systemsettings", &["componentchooser"][..]),
+        ("systemsettings5", &["componentchooser"][..]),
+        ("xdg-open", &["applications:"][..]),
+    ] {
         if Command::new(command).args(args).spawn().is_ok() {
             return Ok(FileAssociationActionResult {
                 outcome: "opened_settings",

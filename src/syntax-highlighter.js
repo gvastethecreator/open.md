@@ -1,20 +1,20 @@
-import { createHighlighterCoreSync } from 'shiki/core';
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
-import bash from '@shikijs/langs/bash';
-import css from '@shikijs/langs/css';
-import dotenv from '@shikijs/langs/dotenv';
-import ini from '@shikijs/langs/ini';
-import javascript from '@shikijs/langs/javascript';
-import json from '@shikijs/langs/json';
-import markdown from '@shikijs/langs/markdown';
-import properties from '@shikijs/langs/properties';
-import python from '@shikijs/langs/python';
-import rust from '@shikijs/langs/rust';
-import sql from '@shikijs/langs/sql';
-import toml from '@shikijs/langs/toml';
-import typescript from '@shikijs/langs/typescript';
-import xml from '@shikijs/langs/xml';
-import yaml from '@shikijs/langs/yaml';
+const LANG_LOADERS = Object.freeze({
+  bash: () => import('@shikijs/langs/bash'),
+  css: () => import('@shikijs/langs/css'),
+  dotenv: () => import('@shikijs/langs/dotenv'),
+  ini: () => import('@shikijs/langs/ini'),
+  javascript: () => import('@shikijs/langs/javascript'),
+  json: () => import('@shikijs/langs/json'),
+  markdown: () => import('@shikijs/langs/markdown'),
+  properties: () => import('@shikijs/langs/properties'),
+  python: () => import('@shikijs/langs/python'),
+  rust: () => import('@shikijs/langs/rust'),
+  sql: () => import('@shikijs/langs/sql'),
+  toml: () => import('@shikijs/langs/toml'),
+  typescript: () => import('@shikijs/langs/typescript'),
+  xml: () => import('@shikijs/langs/xml'),
+  yaml: () => import('@shikijs/langs/yaml'),
+});
 
 const SLICE_LINES = 100;
 const MAX_SOURCE_BYTES = 256 * 1024;
@@ -45,11 +45,26 @@ const COLOR_CLASS = Object.freeze({
 });
 
 const ALIASES = Object.freeze({
+  cjs: 'javascript',
+  conf: 'ini',
+  cfg: 'ini',
   env: 'dotenv',
   html: 'xml',
-  xhtml: 'xml',
+  js: 'javascript',
+  jsx: 'javascript',
+  md: 'markdown',
+  mjs: 'javascript',
+  py: 'python',
+  rs: 'rust',
+  sh: 'bash',
+  shell: 'bash',
   svg: 'xml',
   toml: 'toml',
+  ts: 'typescript',
+  tsx: 'typescript',
+  xhtml: 'xml',
+  yml: 'yaml',
+  zsh: 'bash',
 });
 
 const THEME = {
@@ -132,41 +147,54 @@ const THEME = {
 };
 
 let highlighter = null;
-let loadedLanguages = null;
+let highlighterPromise = null;
+const langPromises = new Map();
 
-function getHighlighter() {
+async function ensureHighlighter() {
   if (highlighter) return highlighter;
-  highlighter = createHighlighterCoreSync({
-    engine: createJavaScriptRegexEngine(),
-    themes: [THEME],
-    langs: [
-      bash,
-      css,
-      dotenv,
-      ini,
-      javascript,
-      json,
-      markdown,
-      properties,
-      python,
-      rust,
-      sql,
-      toml,
-      typescript,
-      xml,
-      yaml,
-    ],
-  });
-  loadedLanguages = new Set(highlighter.getLoadedLanguages());
-  return highlighter;
+  if (!highlighterPromise) {
+    highlighterPromise = Promise.all([
+      import('shiki/core'),
+      import('shiki/engine/javascript'),
+    ]).then(([{ createHighlighterCoreSync }, { createJavaScriptRegexEngine }]) => {
+      highlighter = createHighlighterCoreSync({
+        engine: createJavaScriptRegexEngine(),
+        themes: [THEME],
+        langs: [],
+      });
+      return highlighter;
+    }).catch((error) => {
+      highlighterPromise = null;
+      throw error;
+    });
+  }
+  return highlighterPromise;
 }
 
 function resolveLanguage(language) {
   if (!language || typeof language !== 'string') return null;
   const normalized = language.toLowerCase();
-  const alias = ALIASES[normalized] || normalized;
-  getHighlighter();
-  return loadedLanguages.has(alias) ? alias : null;
+  const canonical = ALIASES[normalized] || normalized;
+  return Object.hasOwn(LANG_LOADERS, canonical) ? canonical : null;
+}
+
+async function ensureLanguage(language) {
+  const canonical = resolveLanguage(language);
+  if (!canonical) return null;
+  const engine = await ensureHighlighter();
+  if (engine.getLoadedLanguages().includes(canonical)) return { engine, language: canonical };
+  let loading = langPromises.get(canonical);
+  if (!loading) {
+    loading = LANG_LOADERS[canonical]()
+      .then((module) => engine.loadLanguageSync(module.default || module))
+      .catch((error) => {
+        langPromises.delete(canonical);
+        throw error;
+      });
+    langPromises.set(canonical, loading);
+  }
+  await loading;
+  return { engine, language: canonical };
 }
 
 function getCodeLanguage(code) {
@@ -211,35 +239,44 @@ function splitKeepingCarriageReturn(source) {
 }
 
 async function paintCode(code, source, language, isCurrent) {
-  const engine = getHighlighter();
-  const lines = splitKeepingCarriageReturn(source);
-  const parts = [];
-  let grammarState;
+  code.dataset.highlighted = 'pending';
+  try {
+    const ready = await ensureLanguage(language);
+    if (!ready) return false;
+    const { engine, language: resolvedLanguage } = ready;
+    const lines = splitKeepingCarriageReturn(source);
+    const parts = [];
+    let grammarState;
 
-  for (let start = 0; start < lines.length; start += SLICE_LINES) {
-    const slice = lines.slice(start, start + SLICE_LINES);
-    const tokens = engine.codeToTokensBase(slice.map((line) => line.text).join('\n'), {
-      lang: language,
-      theme: 'open-md',
-      ...(grammarState ? { grammarState } : {}),
-      tokenizeMaxLineLength: TOKENIZE_MAX_LINE_LENGTH,
-      tokenizeTimeLimit: TOKENIZE_TIME_LIMIT,
-    });
-    grammarState = engine.getLastGrammarState(tokens);
-    parts.push(tokens.map((lineTokens, index) => {
-      const body = lineTokens.map(renderToken).join('');
-      return slice[index]?.carriageReturn ? `${body}&#13;` : body;
-    }).join('\n'));
+    for (let start = 0; start < lines.length; start += SLICE_LINES) {
+      const slice = lines.slice(start, start + SLICE_LINES);
+      const tokens = engine.codeToTokensBase(slice.map((line) => line.text).join('\n'), {
+        lang: resolvedLanguage,
+        theme: 'open-md',
+        ...(grammarState ? { grammarState } : {}),
+        tokenizeMaxLineLength: TOKENIZE_MAX_LINE_LENGTH,
+        tokenizeTimeLimit: TOKENIZE_TIME_LIMIT,
+      });
+      grammarState = engine.getLastGrammarState(tokens);
+      parts.push(tokens.map((lineTokens, index) => {
+        const body = lineTokens.map(renderToken).join('');
+        return slice[index]?.carriageReturn ? `${body}&#13;` : body;
+      }).join('\n'));
 
-    await yieldSlice();
-    if (!isCurrent() || !code.isConnected) return false;
+      await yieldSlice();
+      if (!isCurrent() || !code.isConnected) return false;
+    }
+
+    code.innerHTML = parts.join('\n');
+    code.classList.add('syntax-highlighted');
+    code.dataset.highlightLanguage = resolvedLanguage;
+    code.dataset.highlighted = 'true';
+    return true;
+  } finally {
+    if (code.dataset.highlighted === 'pending') {
+      delete code.dataset.highlighted;
+    }
   }
-
-  code.innerHTML = parts.join('\n');
-  code.classList.add('syntax-highlighted');
-  code.dataset.highlightLanguage = language;
-  code.dataset.highlighted = 'true';
-  return true;
 }
 
 export async function highlightCodeBlocks(container, { isCurrent = () => true } = {}) {
@@ -247,15 +284,20 @@ export async function highlightCodeBlocks(container, { isCurrent = () => true } 
   let highlighted = 0;
 
   for (const code of blocks) {
-    if (code.dataset.highlighted === 'true') continue;
+    if (code.dataset.highlighted === 'true' || code.dataset.highlighted === 'pending') continue;
     const source = code.textContent || '';
     const language = getCodeLanguage(code);
     if (!language || !source.trim()) {
       code.dataset.highlighted = 'true';
       continue;
     }
-    if (!await paintCode(code, source, language, isCurrent)) return false;
-    highlighted += 1;
+    if (source.length >= MAX_SOURCE_BYTES) continue;
+    try {
+      if (!await paintCode(code, source, language, isCurrent)) return false;
+      highlighted += 1;
+    } catch {
+      // Leave this block as plain text. A later pass can try again.
+    }
   }
 
   return highlighted > 0;
@@ -284,6 +326,7 @@ export async function highlightDocument(container, language, { isCurrent = () =>
 
   let highlighted = 0;
   for (const code of targets) {
+    if (code.dataset.highlighted === 'true' || code.dataset.highlighted === 'pending') continue;
     const source = code.textContent || '';
     if (source.length >= MAX_SOURCE_BYTES || !source.trim()) continue;
     try {

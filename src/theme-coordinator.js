@@ -126,7 +126,6 @@ export function createThemeCoordinator({
         elements.select.appendChild(option);
       }
       elements.select.value = String(currentIndex);
-      elements.select.dataset.tooltip = label;
       elements.select.setAttribute('aria-label', label);
       const field = elements.select.closest('.theme-field');
       if (field) field.dataset.tooltip = label;
@@ -310,6 +309,8 @@ export function createThemeCoordinator({
     populate();
   };
 
+  let fillCatalogListener = null;
+
   const start = (savedThemeName = null, { random = false } = {}) => {
     let initialIndex = -1;
     if (random && themes.length > 0) {
@@ -319,10 +320,10 @@ export function createThemeCoordinator({
         ? 'Github Dark' : 'Github Light';
       initialIndex = getPreferredThemeIndex(themes, savedThemeName || defaultName);
     }
-    if (elements.select) {
-      const fillCatalog = () => ensureCatalog();
-      elements.select.addEventListener('pointerdown', fillCatalog, { once: true });
-      elements.select.addEventListener('focus', fillCatalog, { once: true });
+    if (elements.select && !fillCatalogListener) {
+      fillCatalogListener = () => ensureCatalog();
+      elements.select.addEventListener('pointerdown', fillCatalogListener, { once: true });
+      elements.select.addEventListener('focus', fillCatalogListener, { once: true });
     }
     return initialIndex >= 0
       ? applyIndex(initialIndex, { silent: true, persist: false })
@@ -353,6 +354,11 @@ export function createThemeCoordinator({
     disposed = true;
     revision += 1;
     pendingRequest = null;
+    if (elements.select && fillCatalogListener) {
+      elements.select.removeEventListener('pointerdown', fillCatalogListener);
+      elements.select.removeEventListener('focus', fillCatalogListener);
+      fillCatalogListener = null;
+    }
     cancelTransition();
     document.documentElement.classList.remove('is-theme-changing', 'is-theme-wiping');
   };

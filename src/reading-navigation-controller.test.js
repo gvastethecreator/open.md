@@ -217,6 +217,25 @@ describe('Reading Navigation Controller', () => {
     expect(view.elements.lineGutter.querySelector('[data-line="3"]')?.style.top).toBe('96px');
   });
 
+  it('keeps Read line-guide numbers stage-relative when scrolled and across cached reads', () => {
+    const view = fixture();
+    view.elements.readerPage.scrollTop = 200;
+    const anchor = view.document.querySelector('#read-copy');
+    // documentStage already sits scrolled in the viewport, so top is stage-relative.
+    view.elements.documentStage.getBoundingClientRect = () => ({ top: -200, left: 0, width: 800, height: 1200 });
+    anchor.getBoundingClientRect = () => ({ top: 80, left: 60, width: 300, height: 24 });
+
+    view.controller.refreshTools();
+    view.controller.refresh();
+    const firstRender = view.elements.lineGutter.querySelector('[data-line="1"]');
+    expect(firstRender?.style.top).toBe('280px');
+
+    view.elements.readerPage.scrollTop = 260;
+    view.controller.refresh();
+    const cachedRender = view.elements.lineGutter.querySelector('[data-line="1"]');
+    expect(cachedRender?.style.top).toBe('280px');
+  });
+
 
 
   it('force-refreshes the minimap during mode morph so the VT new snapshot is current', () => {

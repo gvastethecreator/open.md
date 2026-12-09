@@ -44,6 +44,7 @@ function extensionOf(filePath) {
   const normalized = filePath.replace(/\\/g, '/');
   const name = normalized.split('/').pop() || '';
   const lower = name.toLowerCase();
+  if (lower === '.env') return 'env';
   const dot = lower.lastIndexOf('.');
   if (dot <= 0 || dot === lower.length - 1) return '';
   return lower.slice(dot + 1);

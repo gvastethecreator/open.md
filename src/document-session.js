@@ -191,9 +191,8 @@ function enhanceCodeBlocks({ window, document, content, clipboard, onToast, onDi
 }
 
 function focusContent({ content, readerPage, sourceView, fragment, sourceActive }) {
-  readerPage?.scrollTo?.({ top: 0, behavior: 'auto' });
-
   if (sourceActive) {
+    readerPage?.scrollTo?.({ top: 0, behavior: 'auto' });
     sourceView?.focus?.({ preventScroll: true });
     return;
   }
@@ -215,8 +214,10 @@ function focusContent({ content, readerPage, sourceView, fragment, sourceActive 
       target.scrollIntoView?.({ block: 'start' });
       return;
     }
+    if (content.readVirtual) return;
   }
 
+  readerPage?.scrollTo?.({ top: 0, behavior: 'auto' });
   content.focus?.({ preventScroll: true });
 }
 
@@ -271,6 +272,7 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
   let preferencesSnapshot = null;
   let imageHydrator = null;
   const previewImages = new Map();
+  const imageUrlCache = new Map();
   let state = Object.freeze({ state: 'idle', path: null, document: null });
 
   const disposeImageViewer = () => {
@@ -295,6 +297,7 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
     sourceRendered = false;
     imageHydrator = null;
     previewImages.clear();
+    imageUrlCache.clear();
     enrichmentObserver?.disconnect();
     enrichmentObserver = null;
     disposeReadSurface?.();
@@ -304,6 +307,20 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
     readVirtual?.dispose();
     readVirtual = null;
     delete content.readVirtual;
+  };
+
+  const syncSavedDocument = (savedDocument) => {
+    if (disposed || state.state !== 'ready' || !savedDocument) return;
+    const mergedDocument = savedDocument.html
+      ? savedDocument
+      : { ...state.document, ...savedDocument, html: state.document?.html || '' };
+    state = Object.freeze({ ...state, document: mergedDocument });
+    sourceRendered = false;
+    if (hooks.isSourceActive?.()) ensureSourceView();
+  };
+
+  const syncTaskCheckbox = (sourceLine, checked) => {
+    readVirtual?.updateTaskCheckbox?.(sourceLine, checked);
   };
 
   const ensureSourceView = () => {
@@ -342,26 +359,52 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
 
           image.removeAttribute('src');
           image.setAttribute('aria-busy', 'true');
+          const isReadImage = content.contains(image);
           let objectUrl = null;
 
           try {
-            const bytes = await adapters.documents.readImage(path, policy.source);
-            if (!isCurrentImage()) continue;
-            objectUrl = resources.create(bytes, mimeType);
-            if (!isCurrentImage()) {
-              resources.revoke(objectUrl);
-              continue;
-            }
+            if (isReadImage) {
+              let urlPromise = imageUrlCache.get(policy.source);
+              if (!urlPromise) {
+                if (imageUrlCache.size >= MAX_LOCAL_IMAGES) {
+                  if (isCurrentImage()) renderImageError(document, image, 'Image limit exceeded');
+                  continue;
+                }
+                urlPromise = (async () => {
+                  const bytes = await adapters.documents.readImage(path, policy.source);
+                  if (!isCurrent(candidate)) return null;
+                  return resources.create(bytes, mimeType);
+                })().catch((error) => {
+                  imageUrlCache.delete(policy.source);
+                  throw error;
+                });
+                imageUrlCache.set(policy.source, urlPromise);
+              }
+              objectUrl = await urlPromise;
+              if (!objectUrl || !isCurrentImage()) continue;
 
-            image.src = objectUrl;
-            if (typeof image.decode === 'function') await image.decode();
-            if (!isCurrentImage()) {
-              resources.revoke(objectUrl);
-              continue;
+              image.src = objectUrl;
+              if (typeof image.decode === 'function') await image.decode();
+              if (!isCurrentImage()) continue;
+            } else {
+              const bytes = await adapters.documents.readImage(path, policy.source);
+              if (!isCurrentImage()) continue;
+              objectUrl = resources.create(bytes, mimeType);
+              if (!isCurrentImage()) {
+                resources.revoke(objectUrl);
+                continue;
+              }
+
+              image.src = objectUrl;
+              if (typeof image.decode === 'function') await image.decode();
+              if (!isCurrentImage()) {
+                resources.revoke(objectUrl);
+                continue;
+              }
             }
             image.removeAttribute('aria-busy');
           } catch (error) {
-            if (objectUrl) resources.revoke(objectUrl);
+            if (!isReadImage && objectUrl) resources.revoke(objectUrl);
             if (!isCurrent(candidate)) return;
             const reason = error instanceof ImageResourceBudgetError
               || error?.code === 'IMAGE_RESOURCE_BUDGET_EXCEEDED'
@@ -541,11 +584,10 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
           image.dataset.documentSource = image.getAttribute('src') || '';
           image.removeAttribute('src');
         });
-        images.slice(MAX_LOCAL_IMAGES).forEach((image) => {
-          renderImageError(document, image, 'Image limit exceeded');
-        });
-        fragment.querySelectorAll('.mermaid').forEach((diagram) => { diagram.dataset.mermaidPending = 'true'; });
-        return enhanceReadSurface({
+        const diagrams = [...fragment.querySelectorAll('.mermaid')];
+        diagrams.forEach((diagram) => { diagram.dataset.mermaidPending = 'true'; });
+        const nodes = [...fragment.childNodes];
+        const disposeSurface = enhanceReadSurface({
           window,
           document,
           content: fragment,
@@ -554,6 +596,13 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
           onDiagnostic: hooks.onDiagnostic,
           isCurrent: scope.isCurrent,
         });
+        return () => {
+          disposeSurface?.();
+          for (const target of [...images, ...diagrams]) {
+            enrichmentObserver?.unobserve?.(target);
+          }
+          adapters.diagrams?.disposeIn?.(nodes);
+        };
       },
       onMounted: (nodes) => {
         const targetSelector = 'img[data-document-source], .mermaid';
@@ -562,11 +611,16 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
           ...element.querySelectorAll(targetSelector),
         ]);
         observeEnrichment(targets, candidate);
-        void Promise.resolve(adapters.syntax?.highlight?.(content, scope)).catch((error) => {
-          if (!isCurrent(candidate)) return;
-          hooks.onDiagnostic?.('Syntax highlighting error', error);
-          hooks.onWarning?.('Code remains readable without syntax colors');
-        });
+        const hasCode = nodes.some((node) => node.nodeType === 1 && (
+          node.matches('pre') ? node.querySelector('code') : node.querySelector('pre code')
+        ));
+        if (hasCode) {
+          void Promise.resolve(adapters.syntax?.highlight?.(content, scope)).catch((error) => {
+            if (!isCurrent(candidate)) return;
+            hooks.onDiagnostic?.('Syntax highlighting error', error);
+            hooks.onWarning?.('Code remains readable without syntax colors');
+          });
+        }
       },
     });
     const onAnchorClick = (event) => {
@@ -646,20 +700,24 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
 
       disposeDiagrams();
       const windowed = isMarkdown && Boolean(readerPage) && shouldVirtualizeRead(readHtml);
-      if (windowed) mountReadWindow(readHtml, path, candidate);
-      else content.innerHTML = isMarkdown ? stripReadBlockMarks(readHtml) : readHtml;
+      if (windowed) {
+        mountReadWindow(readHtml, path, candidate);
+      } else {
+        const template = document.createElement('template');
+        template.innerHTML = isMarkdown ? stripReadBlockMarks(readHtml) : readHtml;
+        if (!isImageDocument) {
+          template.content.querySelectorAll('img').forEach((image) => {
+            image.dataset.documentSource = image.getAttribute('src') || '';
+            image.removeAttribute('src');
+          });
+        }
+        content.replaceChildren(template.content);
+      }
       if (sourceContent) sourceContent.textContent = '';
       if (!quiet) hooks.onDocumentCommitted?.({ path, document: openedDocument });
 
       if (isImageDocument) {
         return await openImageDocument({ path, candidate, openedDocument, quiet });
-      }
-
-      if (!windowed) {
-        content.querySelectorAll('img').forEach((image) => {
-          image.dataset.documentSource = image.getAttribute('src') || '';
-          image.removeAttribute('src');
-        });
       }
       if (!isCurrent(candidate)) return { status: 'superseded', path };
 
@@ -701,21 +759,25 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
         observeEnrichment([...images.slice(0, MAX_LOCAL_IMAGES), ...diagrams], candidate);
       }
 
-      void (async () => {
-        try {
-          const scope = { isCurrent: () => isCurrent(candidate) };
-          const language = getHighlightLanguage(format);
-          if (!isMarkdown && language && adapters.syntax?.highlightDocument) {
-            await adapters.syntax.highlightDocument(content, language, scope);
-          } else {
-            await adapters.syntax?.highlight?.(content, scope);
+      if (!windowed) {
+        void (async () => {
+          try {
+            const scope = { isCurrent: () => isCurrent(candidate) };
+            const language = getHighlightLanguage(format);
+            if (!isMarkdown && language && adapters.syntax?.highlightDocument) {
+              if (content.querySelector('pre code')) {
+                await adapters.syntax.highlightDocument(content, language, scope);
+              }
+            } else if (content.querySelector('pre code')) {
+              await adapters.syntax?.highlight?.(content, scope);
+            }
+          } catch (error) {
+            if (!isCurrent(candidate)) return;
+            hooks.onDiagnostic?.('Syntax highlighting error', error);
+            hooks.onWarning?.('Code remains readable without syntax colors');
           }
-        } catch (error) {
-          if (!isCurrent(candidate)) return;
-          hooks.onDiagnostic?.('Syntax highlighting error', error);
-          hooks.onWarning?.('Code remains readable without syntax colors');
-        }
-      })();
+        })();
+      }
 
       return { status: 'ready', path, document: openedDocument };
     } catch (error) {
@@ -752,6 +814,8 @@ export function createDocumentSession({ window, adapters, hooks = {}, elements =
     open,
     clear,
     ensureSourceView,
+    syncSavedDocument,
+    syncTaskCheckbox,
     applyPreferences,
     hydrateImagePreviews,
     current: () => state,

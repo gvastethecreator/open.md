@@ -17,8 +17,24 @@ export function createDocumentFind({ window, panel, scroller, getSurface, observ
   let virtual = null;
   let virtualCache = null;
 
+  const supportsHighlightApi = () => Boolean(
+    window.CSS?.highlights && typeof window.Highlight === 'function',
+  );
+
   const clearHighlights = () => {
+    if (!supportsHighlightApi()) return;
+    window.CSS.highlights.delete('document-find-matches');
     window.CSS.highlights.delete('document-find-current');
+  };
+
+  const createMatchRange = (entries, match) => {
+    const first = match && entries.find((entry) => entry.end > match.start);
+    const last = match && entries.find((entry) => entry.end >= match.end);
+    if (!first || !last) return null;
+    const range = document.createRange();
+    range.setStart(first.node, match.start - first.start);
+    range.setEnd(last.node, match.end - last.start);
+    return range;
   };
 
   const walkText = (roots) => {
@@ -72,6 +88,48 @@ export function createDocumentFind({ window, panel, scroller, getSurface, observ
     return { nodes, matches: findTextMatches(text, input.value) };
   };
 
+  const revealCollapsedAncestors = (range) => {
+    let ancestor = range.startContainer.nodeType === 1
+      ? range.startContainer
+      : range.startContainer.parentElement;
+    while (ancestor && ancestor !== scroller) {
+      if (ancestor.tagName === 'DETAILS') ancestor.open = true;
+      ancestor = ancestor.parentElement;
+    }
+  };
+
+  const highlightVisibleMatches = () => {
+    if (!supportsHighlightApi() || matches.length === 0) return;
+    const ranges = [];
+    if (virtual) {
+      const seenBlocks = new Map();
+      for (const item of matches) {
+        if (!virtual.isMounted(item.block)) continue;
+        let local = seenBlocks.get(item.block);
+        if (!local) {
+          const walked = walkText(virtual.blockElements(item.block));
+          local = {
+            nodes: walked.nodes,
+            found: findTextMatches(walked.text, input.value),
+          };
+          seenBlocks.set(item.block, local);
+        }
+        const candidate = local.found[Math.min(item.nth, local.found.length - 1)];
+        const range = createMatchRange(local.nodes, candidate);
+        if (range) ranges.push(range);
+        if (ranges.length >= 1000) break;
+      }
+    } else {
+      for (const item of matches.slice(0, 1000)) {
+        const range = createMatchRange(textNodes, item);
+        if (range) ranges.push(range);
+      }
+    }
+    if (ranges.length > 0) {
+      window.CSS.highlights.set('document-find-matches', new window.Highlight(...ranges));
+    }
+  };
+
   const show = (scroll = false) => {
     clearHighlights();
     activeRange = null;
@@ -87,37 +145,54 @@ export function createDocumentFind({ window, panel, scroller, getSurface, observ
         entries = local?.nodes || [];
         match = found[Math.min(match.nth, found.length - 1)];
       }
-      const first = match && entries.find((entry) => entry.end > match.start);
-      const last = match && entries.find((entry) => entry.end >= match.end);
-      if (first && last) {
-        activeRange = document.createRange();
-        activeRange.setStart(first.node, match.start - first.start);
-        activeRange.setEnd(last.node, match.end - last.start);
-        window.CSS.highlights.set('document-find-current', new window.Highlight(activeRange));
+      highlightVisibleMatches();
+      activeRange = createMatchRange(entries, match);
+      if (activeRange) {
+        revealCollapsedAncestors(activeRange);
+        if (supportsHighlightApi()) {
+          window.CSS.highlights.set('document-find-current', new window.Highlight(activeRange));
+        }
       }
-      if (scroll && activeRange) {
+      if (scroll && activeRange && scroller && typeof activeRange.getBoundingClientRect === 'function') {
         const matchRect = activeRange.getBoundingClientRect();
         const viewport = scroller.getBoundingClientRect();
         scroller.scrollTop += matchRect.top - viewport.top - (scroller.clientHeight - matchRect.height) / 2;
       }
+    } else if (matches.length > 0) {
+      highlightVisibleMatches();
     }
-    status.textContent = input.value ? `${index + 1} of ${matches.length} matches` : 'Type to find';
+
+    if (!input.value) status.textContent = 'Type to find';
+    else if (matches.length === 0) status.textContent = 'No matches';
+    else if (matches.length === 1) status.textContent = '1 of 1 match';
+    else status.textContent = `${index + 1} of ${matches.length} matches`;
   };
 
-  const refresh = () => {
+  const updateMatches = () => {
     const result = collect();
     matches = result.matches;
     textNodes = result.nodes;
     index = matches.length ? Math.min(Math.max(0, index), matches.length - 1) : -1;
-    show();
+  };
+
+  const refresh = ({ scroll = false } = {}) => {
+    if (panel.hidden) return;
+    if (!getSurface()) {
+      close();
+      return;
+    }
+    updateMatches();
+    show(scroll);
   };
   const move = (direction) => {
-    refresh();
+    updateMatches();
     if (matches.length) index = (index + direction + matches.length) % matches.length;
     show(true);
   };
   const close = () => {
     if (panel.hidden) return;
+    observer.disconnect();
+    window.clearTimeout(timer);
     panel.hidden = true;
     clearHighlights();
     const surface = getSurface();
@@ -130,13 +205,19 @@ export function createDocumentFind({ window, panel, scroller, getSurface, observ
     } else if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     else surface?.focus({ preventScroll: true });
   };
-  const onInput = () => { index = 0; refresh(); show(true); };
+  const onInput = () => {
+    index = 0;
+    refresh({ scroll: true });
+  };
   const onKey = (event) => {
     if (panel.hidden) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();
       close();
+    } else if (event.key === 'F3') {
+      event.preventDefault();
+      move(event.shiftKey ? -1 : 1);
     } else if (event.key === 'Enter' && panel.contains(event.target)) {
       event.preventDefault();
       move(event.shiftKey ? -1 : 1);
@@ -150,9 +231,8 @@ export function createDocumentFind({ window, panel, scroller, getSurface, observ
   const observer = new window.MutationObserver(() => {
     if (panel.hidden) return;
     window.clearTimeout(timer);
-    timer = window.setTimeout(refresh, 100);
+    timer = window.setTimeout(() => refresh(), 100);
   });
-  observer.observe(observeRoot, { childList: true, characterData: true, subtree: true });
   input.addEventListener('input', onInput);
   window.addEventListener('keydown', onKey);
   panel.addEventListener('click', onClick);
@@ -162,10 +242,14 @@ export function createDocumentFind({ window, panel, scroller, getSurface, observ
       if (!getSurface()) return;
       if (panel.hidden) previousFocus = document.activeElement;
       panel.hidden = false;
+      if (observeRoot) {
+        observer.observe(observeRoot, { childList: true, characterData: true, subtree: true });
+      }
       input.focus();
       input.select();
       refresh();
     },
+    refresh,
     close,
     dispose() {
       observer.disconnect();

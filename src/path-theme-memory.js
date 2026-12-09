@@ -2,15 +2,19 @@
  * Path → theme memory: longest-prefix directory match (folder + descendants).
  */
 
+const MAX_PATH_THEME_ENTRIES = 200;
+
 export function normalizeThemePath(path) {
   if (typeof path !== 'string') return null;
   let value = path.trim().replace(/\\/g, '/');
   if (!value) return null;
-  // Collapse duplicate separators without touching protocol-like prefixes.
+  const unc = value.startsWith('//');
+  // Collapse duplicate separators without touching leading UNC prefix.
   value = value.replace(/\/{2,}/g, '/');
+  if (unc && value.startsWith('/')) value = `/${value}`;
   if (value.length > 1 && value.endsWith('/')) {
-    // Keep drive roots as "c:/" ; strip trailing slash elsewhere.
-    if (!/^[a-zA-Z]:\/$/.test(value)) value = value.slice(0, -1);
+    // Keep drive roots as "c:/" and UNC "//"; strip trailing slash elsewhere.
+    if (!/^[a-zA-Z]:\/$/.test(value) && value !== '//') value = value.slice(0, -1);
   }
   if (/^[a-zA-Z]:\//.test(value)) {
     value = value[0].toLowerCase() + value.slice(1);
@@ -23,9 +27,10 @@ export function normalizeThemePath(path) {
 export function dirnamePath(filePath) {
   const normalized = normalizeThemePath(filePath);
   if (!normalized) return null;
-  if (/^[a-z]:\/$/i.test(normalized) || normalized === '/') return normalized;
+  if (/^[a-z]:\/$/i.test(normalized) || normalized === '/' || normalized === '//') return normalized;
   const index = normalized.lastIndexOf('/');
   if (index < 0) return normalized;
+  if (normalized.startsWith('//') && index <= 1) return '//';
   if (index === 0) return '/';
   const parent = normalized.slice(0, index);
   if (/^[a-z]:$/i.test(parent)) return `${parent}/`;
@@ -34,9 +39,14 @@ export function dirnamePath(filePath) {
 
 export function parentDir(dirPath) {
   const dir = normalizeThemePath(dirPath);
-  if (!dir || dir === '/' || /^[a-z]:\/$/i.test(dir)) return null;
+  if (!dir || dir === '/' || dir === '//' || /^[a-z]:\/$/i.test(dir)) return null;
   const index = dir.lastIndexOf('/');
   if (index < 0) return null;
+  if (dir.startsWith('//')) {
+    const rest = dir.slice(2).split('/');
+    if (rest.length <= 2) return null;
+    return `//${rest.slice(0, -1).join('/')}`;
+  }
   if (index === 0) return '/';
   const parent = dir.slice(0, index);
   if (/^[a-z]:$/i.test(parent)) return `${parent}/`;
@@ -84,11 +94,17 @@ export function resolvePathTheme(filePath, entries) {
 export function upsertPathTheme(entries, filePath, themeName) {
   const dir = dirnamePath(filePath);
   const theme = typeof themeName === 'string' ? themeName.trim() : '';
-  if (!dir || !theme) return normalizePathThemeEntries(entries);
-  return Object.freeze({
-    ...normalizePathThemeEntries(entries),
-    [dir]: theme,
-  });
+  const current = { ...normalizePathThemeEntries(entries) };
+  if (!dir || !theme) return Object.freeze(current);
+  delete current[dir];
+  current[dir] = theme;
+  const keys = Object.keys(current);
+  if (keys.length > MAX_PATH_THEME_ENTRIES) {
+    for (const staleKey of keys.slice(0, keys.length - MAX_PATH_THEME_ENTRIES)) {
+      delete current[staleKey];
+    }
+  }
+  return Object.freeze(current);
 }
 
 /**

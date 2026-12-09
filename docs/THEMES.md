@@ -26,4 +26,4 @@ If you believe a palette is misattributed or should not be bundled, open an issu
 
 ## Editing the catalog
 
-You can update `src/themes.json` during development. The frontend validator requires every entry to include unique `name`, `background`, and `foreground` strings. When changing upstream-derived data, record the new source commit and update the third-party notice in the same change.
+You can update `src/themes.json` during development and run `pnpm run generate:themes` to rebuild `src/themes.runtime.json`. The frontend validator requires every entry to include unique `name`, `background`, and `foreground` strings. When changing upstream-derived data, record the new source commit and update the third-party notice in the same change.

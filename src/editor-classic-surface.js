@@ -234,8 +234,30 @@ export function createEditorClassicSurface({
 
   const commitLines = (lines, { coalesce = false, originCaret = lastCaret } = {}) => {
     const raw = readSource();
-    const before = normalizeSource(raw);
     const after = joinLines(lines);
+    if (!raw.includes('\r')) {
+      if (raw === after) return raw;
+      let start = 0;
+      while (start < raw.length && start < after.length && raw[start] === after[start]) start += 1;
+      let end = raw.length;
+      let nextEnd = after.length;
+      while (end > start && nextEnd > start && raw[end - 1] === after[nextEnd - 1]) {
+        end -= 1;
+        nextEnd -= 1;
+      }
+      const replacement = after.slice(start, nextEnd);
+      if (typeof adapters.applySource === 'function') {
+        adapters.applySource(after, {
+          coalesce,
+          cursor: { line: activeLine + 1, column: Math.max(1, lastCaret + 1) },
+          originCursor: { line: activeLine + 1, column: Math.max(1, originCaret + 1) },
+          change: { start, end, text: replacement },
+        });
+      }
+      hooks.onChange?.();
+      return after;
+    }
+    const before = normalizeSource(raw);
     if (before === after) return raw;
     const parts = raw.split(/(\r\n|\r|\n)/);
     const beforeLines = [];
@@ -392,14 +414,22 @@ export function createEditorClassicSurface({
         fences.push(...renderedFences.slice(previousIndex));
         break;
       }
-      const marker = isMarkdown() && lines[index].match(/^\s{0,3}(```|~~~)/);
+      const marker = isMarkdown() && lines[index].match(/^\s{0,3}(`{3,}|~{3,})(.*)$/);
       if (fence) {
-        const closed = marker && marker[1] === fence && /^\s{0,3}(?:```|~~~)\s*$/.test(lines[index]);
+        const fenceChar = fence[0];
+        const fenceLength = fence.length;
+        const closed = Boolean(
+          marker
+          && marker[1][0] === fenceChar
+          && marker[1].length >= fenceLength
+          && /^\s*$/.test(marker[2])
+        );
         kinds.push(closed ? 'fence' : 'code');
         if (closed) fence = null;
       } else {
-        kinds.push(marker ? 'fence' : classicLineKind(lines[index], { markdown: isMarkdown() }));
-        if (marker) fence = marker[1];
+        const opensFence = Boolean(marker && (marker[1][0] !== '`' || !marker[2].includes('`')));
+        kinds.push(opensFence ? 'fence' : classicLineKind(lines[index], { markdown: isMarkdown() }));
+        if (opensFence) fence = marker[1];
       }
       fences.push(fence);
       classifiedEnd = index + 1;
@@ -490,6 +520,10 @@ export function createEditorClassicSurface({
     const lines = splitLines(readSource());
     const previous = activeLine;
     activeLine = Math.max(0, Math.min(nextIndex, lines.length - 1));
+    const hadImage = Boolean(
+      renderedRows[previous]?.querySelector?.('img[data-document-source]')
+      || renderedRows[activeLine]?.querySelector?.('img[data-document-source]')
+    );
     if (previous !== activeLine) {
       replaceLineRow(previous, lines[previous] ?? '', {
         source: selectionLines.has(previous),
@@ -502,7 +536,9 @@ export function createEditorClassicSurface({
       caret,
     });
     renderedActive = activeLine;
-    hooks.onPreviewChange?.(canvas);
+    if (hadImage || renderedRows[activeLine]?.querySelector?.('img[data-document-source]')) {
+      hooks.onPreviewChange?.(canvas);
+    }
     lastCaret = caret ?? lastCaret;
     preferredColumn = caret ?? preferredColumn;
     adapters.setCursor?.({
@@ -545,11 +581,24 @@ export function createEditorClassicSurface({
     if (disposed || !mounted || isComposingEvent(event)) return false;
     const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
     if (!target) return false;
-    if (target.closest?.('[data-todo-check]')) return false;
     const row = target.closest?.('[data-classic-line]');
     if (!row || !canvas.contains(row)) return false;
     const index = row.classicLineIndex;
     if (!Number.isFinite(index)) return false;
+    if (target.closest?.('[data-todo-check]')) {
+      event.preventDefault();
+      const lines = readLinesFromDom();
+      const line = lines[index] ?? '';
+      const toggled = line.replace(/^(\s*[-+*]\s+\[)([ xX])(\])/, (_m, pre, state, post) => (
+        `${pre}${state === ' ' ? 'x' : ' '}${post}`
+      ));
+      if (toggled !== line) {
+        lines[index] = toggled;
+        commitLines(lines);
+        render({ source: joinLines(lines), focusLine: activeLine, caret: lastCaret });
+      }
+      return true;
+    }
     // Any pointer placement ends a sticky vertical sequence.
     stickyVerticalNav = false;
     const content = row.querySelector('[data-classic-content]');
@@ -598,6 +647,14 @@ export function createEditorClassicSurface({
         row.dataset.lineKind = kind;
         activeContent.dataset.lineKind = kind;
         renderedKinds[activeLine] = kind;
+      }
+      if (isMarkdown() && (kind === 'bullet' || kind === 'numbered' || kind === 'todo')) {
+        rows[activeLine].style.setProperty('--block-indent', String(parseMarkdownLine(lines[activeLine]).indent || 0));
+      } else {
+        rows[activeLine].style.removeProperty('--block-indent');
+      }
+      if (highlightSource()) {
+        restyleActiveSource();
       }
       const content = renderedRows[activeLine]?.querySelector('[data-classic-content]');
       if (content !== hostBefore) return true;
@@ -765,6 +822,17 @@ export function createEditorClassicSurface({
     return true;
   };
 
+  const rawOffsetForDom = (rawLine, contentEl, domOffset) => {
+    if (!contentEl || contentEl.dataset.editorMode === 'source') return domOffset;
+    const line = String(rawLine ?? '');
+    const previewPrefix = line.match(/^(?:#{1,6}\s+|>\s?|\s*(?:[-+*]\s+\[[ xX]\]\s?|[-+*]\s+|\d+[.)]\s+))/);
+    const prefixLen = previewPrefix ? previewPrefix[0].length : 0;
+    const prefixDom = contentEl.querySelector?.('.classic-line-bullet, .classic-line-number, .classic-line-check');
+    const domPrefixLen = prefixDom ? (prefixDom.textContent?.length || 0) + 1 : 0;
+    const bodyOffset = Math.max(0, domOffset - domPrefixLen);
+    return Math.min(line.length, prefixLen + bodyOffset);
+  };
+
   const replaceMultiLineSelection = (event, replacement = '') => {
     const selection = window.getSelection();
     const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
@@ -789,8 +857,10 @@ export function createEditorClassicSurface({
 
     event.preventDefault();
     const lines = readLinesFromDom();
-    const startOffset = boundaryOffsetIn(startContent, range.startContainer, range.startOffset);
-    const endOffset = boundaryOffsetIn(endContent, range.endContainer, range.endOffset);
+    const startDomOffset = boundaryOffsetIn(startContent, range.startContainer, range.startOffset);
+    const endDomOffset = boundaryOffsetIn(endContent, range.endContainer, range.endOffset);
+    const startOffset = rawOffsetForDom(lines[startLine], startContent, startDomOffset);
+    const endOffset = rawOffsetForDom(lines[endLine], endContent, endDomOffset);
     const before = (lines[startLine] ?? '').slice(0, startOffset);
     const after = (lines[endLine] ?? '').slice(endOffset);
     const inserted = String(replacement ?? '').replace(/\r\n?/g, '\n').split('\n');
@@ -824,6 +894,43 @@ export function createEditorClassicSurface({
     if (['insertText', 'insertReplacementText', 'insertFromPaste'].includes(event?.inputType)) {
       const replacement = event.data ?? event.dataTransfer?.getData?.('text/plain');
       if (replacement != null && replaceMultiLineSelection(event, replacement)) return true;
+      if (event.inputType === 'insertFromPaste' && replacement != null) {
+        const content = ensureActiveSourceContent();
+        if (!content) return false;
+        const selection = window.getSelection();
+        const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+        event.preventDefault();
+        const lines = readLinesFromDom();
+        const line = lines[activeLine] ?? '';
+        const startOffset = range && content.contains(range.startContainer)
+          ? boundaryOffsetIn(content, range.startContainer, range.startOffset)
+          : caretOffsetIn(content, selection);
+        const endOffset = range && content.contains(range.endContainer)
+          ? boundaryOffsetIn(content, range.endContainer, range.endOffset)
+          : startOffset;
+        const lo = Math.min(startOffset, endOffset);
+        const hi = Math.max(startOffset, endOffset);
+        const inserted = String(replacement).replace(/\r\n?/g, '\n').split('\n');
+        const before = line.slice(0, lo);
+        const after = line.slice(hi);
+        const nextLines = inserted.length === 1
+          ? [`${before}${inserted[0]}${after}`]
+          : [`${before}${inserted[0]}`, ...inserted.slice(1, -1), `${inserted.at(-1)}${after}`];
+        lines.splice(activeLine, 1, ...nextLines);
+        commitLines(lines);
+        activeLine += nextLines.length - 1;
+        const caret = inserted.length === 1
+          ? before.length + inserted[0].length
+          : inserted.at(-1).length;
+        preferredColumn = caret;
+        lastCaret = caret;
+        stickyVerticalNav = false;
+        selectionLines = new Set();
+        render({ source: joinLines(lines), focusLine: activeLine, caret });
+        canvas.focus?.({ preventScroll: true });
+        ensureActiveLineVisible();
+        return true;
+      }
     }
     if (String(event?.inputType || '').startsWith('delete')) {
       return replaceMultiLineSelection(event, '');
@@ -845,7 +952,7 @@ export function createEditorClassicSurface({
         event.preventDefault();
         const lineStart = starts[nextVisual];
         const lineEnd = nextVisual + 1 < starts.length
-          ? starts[nextVisual + 1]
+          ? Math.max(lineStart, starts[nextVisual + 1] - 1)
           : (content.textContent?.length || 0);
         const column = preferredColumn;
         const nextOffset = Math.max(lineStart, Math.min(lineStart + column, lineEnd));
@@ -861,22 +968,25 @@ export function createEditorClassicSurface({
   const handleKeydown = (event) => {
     if (disposed || !mounted) return false;
     if (isComposingEvent(event) || composing) return false;
+    if (event.key === 'Control' || event.key === 'Meta' || event.key === 'Shift' || event.key === 'Alt') {
+      return false;
+    }
     const selection = window.getSelection();
+    const meta = event.ctrlKey || event.metaKey;
     if (!selection?.isCollapsed && !['Enter', 'Backspace', 'Delete'].includes(event.key)) {
-      // Let multi-select browser behavior stand unless we own the key.
-      // Still handle nav keys only when collapsed (checked per-branch below).
+      // Preserve multi-line selection on Copy / Select-All / modifier combos.
+      if (meta || event.shiftKey) return false;
     }
     const content = ensureActiveSourceContent();
     if (!content) return false;
     const offset = caretOffsetIn(content, selection);
     const length = content.textContent?.length || 0;
     const linesNow = renderedLines;
-    const meta = event.ctrlKey || event.metaKey;
-    const isVerticalNav = event.key === 'ArrowUp'
-      || event.key === 'ArrowDown'
+    const isVisualStep = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    const isVerticalNav = isVisualStep
       || event.key === 'PageUp'
       || event.key === 'PageDown';
-    const wrapStarts = isVerticalNav ? visualLineStarts(content) : [0];
+    const wrapStarts = isVisualStep && selection?.isCollapsed ? visualLineStarts(content) : [0];
     let visualColumn = offset;
     if (wrapStarts.length > 1) {
       let visual = 0;
@@ -1095,7 +1205,7 @@ export function createEditorClassicSurface({
       && band.dataset.ready === '1';
 
     if (canAnimate) {
-      bandAnimation = band.animate(
+      const anim = band.animate(
         [
           {
             transform: `translateY(${deltaY}px)`,
@@ -1112,12 +1222,13 @@ export function createEditorClassicSurface({
           fill: 'none',
         },
       );
+      bandAnimation = anim;
       const clear = () => {
-        if (bandAnimation) bandAnimation = null;
+        if (bandAnimation === anim) bandAnimation = null;
       };
       try {
-        bandAnimation.addEventListener?.('finish', clear);
-        bandAnimation.addEventListener?.('cancel', clear);
+        anim.addEventListener?.('finish', clear);
+        anim.addEventListener?.('cancel', clear);
       } catch {
         /* ignore */
       }
@@ -1264,6 +1375,11 @@ export function createEditorClassicSurface({
     caretMotion.unmount();
     mounted = false;
     selectionLines = new Set();
+    dragRows.clear();
+    renderedRows = [];
+    renderedLines = [];
+    renderedKinds = [];
+    renderedFences = [];
     unbindListeners();
     canvas.classList.remove('is-classic-surface');
     const band = adapters.getActiveLineBand?.();
@@ -1283,6 +1399,11 @@ export function createEditorClassicSurface({
     disposed = true;
     mounted = false;
     selectionLines = new Set();
+    dragRows.clear();
+    renderedRows = [];
+    renderedLines = [];
+    renderedKinds = [];
+    renderedFences = [];
     unbindListeners();
     cancelBandAnimation();
     if (bandRaf != null) window.cancelAnimationFrame?.(bandRaf);
@@ -1304,6 +1425,7 @@ export function createEditorClassicSurface({
     refreshCaretMotion: caretMotion.refresh,
     /** @internal test/debug: preferred sticky column for vertical nav */
     preferredColumn: () => preferredColumn,
+    lastCaret: () => lastCaret,
     isMounted: () => mounted,
     activeLine: () => activeLine,
     commitFromDom: () => {

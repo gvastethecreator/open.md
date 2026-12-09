@@ -149,8 +149,6 @@ export function createContextMenuController({
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(top)}px`;
     menu.style.transformOrigin = `${clamp(x - left, 12, Math.max(12, rect.width - 12))}px ${clamp(y - top, 8, Math.max(8, rect.height - 8))}px`;
-    menu.dataset.horizontalCollision = String(left !== x);
-    menu.dataset.verticalCollision = String(top !== y);
     menu.style.visibility = '';
   };
 
@@ -254,6 +252,7 @@ export function createContextMenuController({
     }
     if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       close({ restoreFocus: true });
     }
   };

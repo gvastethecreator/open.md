@@ -1,3 +1,9 @@
+import {
+  IMAGE_EXTENSIONS,
+  MARKDOWN_EXTENSIONS,
+  PLAIN_TEXT_EXTENSIONS,
+  isSupportedFilePath,
+} from './format-detect.js';
 import { orderNativeOpenRequests } from './open-intent-controller.js';
 
 function isNativeRuntime(window) {
@@ -110,12 +116,20 @@ export function createDocumentIngressController({
             name: 'Markdown and text',
             extensions: ['md', 'markdown', 'txt'],
           },
+          {
+            name: 'All supported files',
+            extensions: [...MARKDOWN_EXTENSIONS, ...PLAIN_TEXT_EXTENSIONS, ...IMAGE_EXTENSIONS],
+          },
         ],
       });
       if (selected === null) return { status: 'cancelled' };
+      const paths = Array.isArray(selected) ? selected : [selected];
+      if (paths.some((path) => isSupportedFilePath(path))) {
+        adapters.discardDraft?.();
+      }
       return await openDocument({
         origin: 'picker',
-        items: (Array.isArray(selected) ? selected : [selected]).map((path) => ({ path })),
+        items: paths.map((path) => ({ path })),
       });
     } catch (error) {
       hooks.onDiagnostic?.('Open dialog failed', error);
@@ -147,11 +161,16 @@ export function createDocumentIngressController({
 
           if (event.payload.type === 'drop') {
             setDragState(false);
-            if (!await canChangeDocument()) return;
+            const paths = event.payload.paths || [];
+            const hasSupported = paths.some((path) => isSupportedFilePath(path));
+            if (hasSupported) {
+              if (!await canChangeDocument()) return;
+              adapters.discardDraft?.();
+            }
             try {
               await openDocument({
                 origin: 'drop',
-                items: (event.payload.paths || []).map((path) => ({ path })),
+                items: paths.map((path) => ({ path })),
               });
             } catch (error) {
               hooks.onDiagnostic?.('Could not open dropped files', error);

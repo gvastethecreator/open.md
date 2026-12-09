@@ -84,6 +84,7 @@ export function createApplicationRuntimeAdapters({
   syntaxLoader = () => import('./syntax-highlighter.js'),
   diagrams = {
     render: (...args) => loadDiagramRenderer().then((module) => module.renderDiagrams(...args)),
+    disposeIn: (nodes) => loadedDiagrams?.disposeDiagramsIn?.(nodes),
     dispose: () => loadedDiagrams?.disposeDiagrams(),
   },
   storage,
@@ -320,6 +321,7 @@ export function createApplicationRuntimeAdapters({
     documents: Object.freeze({ open, save, readImage, readImageFile, downloadImage }),
     diagrams: Object.freeze({
       render: diagrams.render,
+      disposeIn: diagrams.disposeIn,
       dispose: diagrams.dispose,
     }),
     syntax: Object.freeze({ highlight, highlightDocument }),

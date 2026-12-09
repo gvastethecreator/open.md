@@ -26,7 +26,10 @@ export function getImageMimeType(source) {
   }
 
   const normalizedSource = decodedSource.replace(/\\/g, '/');
-  const extension = normalizedSource.slice(normalizedSource.lastIndexOf('.') + 1).toLowerCase();
+  const fileName = normalizedSource.split('/').pop() || '';
+  const dot = fileName.lastIndexOf('.');
+  if (dot <= 0 || dot === fileName.length - 1) return null;
+  const extension = fileName.slice(dot + 1).toLowerCase();
   const format = extension === 'jpg' ? 'jpeg' : extension;
   return imageMimeForFormat(format);
 }

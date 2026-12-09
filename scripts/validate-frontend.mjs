@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 const root = process.cwd();
@@ -334,6 +334,34 @@ for (const permission of [
 ]) {
   if (!capabilities.permissions?.includes(permission)) {
     throw new Error(`src-tauri/capabilities/default.json is missing ${permission}`);
+  }
+}
+
+const usedIconClasses = new Set();
+const scanIconClasses = (source) => {
+  for (const match of source.matchAll(/["'`]([^"'`]*)["'`]/g)) {
+    for (const token of match[1].split(/\s+/)) {
+      if (/^(?:iconoir|ti)-[a-z0-9-]+$/.test(token) && !token.endsWith('-')) {
+        usedIconClasses.add(token);
+      }
+    }
+  }
+};
+scanIconClasses(indexHtml);
+for (const entry of readdirSync(path.join(root, 'src'))) {
+  if (entry.endsWith('.js') && !entry.endsWith('.test.js')) {
+    scanIconClasses(readFileSync(path.join(root, 'src', entry), 'utf8'));
+  }
+}
+for (const iconClass of usedIconClasses) {
+  const escaped = iconClass.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rule = stylesCss.match(new RegExp(`\\.${escaped}::before\\s*\\{[^}]*--icon-mask:\\s*url\\("([^"]+)"\\)`));
+  if (!rule) {
+    throw new Error(`src/styles.css is missing an --icon-mask rule for ${iconClass}`);
+  }
+  const svgPath = path.resolve(root, 'src', rule[1]);
+  if (!existsSync(svgPath)) {
+    throw new Error(`src/styles.css references missing SVG for ${iconClass}: ${rule[1]}`);
   }
 }
 
